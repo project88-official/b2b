@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프로젝트88 품목·단가표</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 도매 시세판처럼 간결하고 신뢰감 있게. 숫자가 주인공.
+   IDEA: 새벽 청과시장 경매 시세판 — 품목별로 묶이고 가격이 오른쪽에 큼직하게 정렬.
+   PICTURE: 품목 그룹 카드 자체가 화면의 그림. 단가 숫자가 큰 오른쪽 정렬 열.
+   COLOUR and TYPE: 깊은 숲색 헤더 + 흰 바탕 + 감귤 주황 포인트. 숫자는 Archivo, 본문은 IBM Plex Sans KR.
+   LAYOUT: 상단 고정(상호·주간), 카테고리 칩 고정, 한 페이지 스크롤, 하단 고정 버튼 3개. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f5f2,#0f1512);--card:light-dark(#fff,#18201c);--ink:light-dark(#151a17,#eef1ee);
+  --sub:light-dark(#5d665f,#9aa59d);--line:light-dark(#e3e6e1,#26302a);
+  --deep:light-dark(#0d241a,#0a1f15);--deepink:#f3f6f2;--acc:light-dark(#e8730c,#ff9a3d);
+  --kr:light-dark(#1f6b45,#2e8a5b);--chip:light-dark(#eef1ec,#1f2924);--cold:light-dark(#e6f0fb,#14263a);--coldink:light-dark(#1f5f9e,#8ec1f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+html{scroll-padding-top:136px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header{background:var(--deep);color:var(--deepink);position:sticky;top:0;z-index:20}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:16px 16px 12px}
+.brand{font:800 26px/1 Archivo,sans-serif;letter-spacing:-.5px}
+.brand small{display:block;white-space:nowrap;font:500 13px/1.4 "IBM Plex Sans KR",sans-serif;opacity:.75;margin-top:6px;letter-spacing:0}
+.week{text-align:right;font-size:13px;line-height:1.35;opacity:.95}
+.week b{display:block;font:600 15px/1.3 Archivo,"IBM Plex Sans KR",sans-serif;white-space:nowrap}
+nav{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:66px;z-index:19}
+nav .wrap{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:none}
+nav a{flex:none;text-decoration:none;color:var(--ink);background:var(--chip);border-radius:999px;padding:9px 16px;font-weight:500;font-size:15px;min-height:40px;display:flex;align-items:center;gap:6px}
+nav a.on{background:var(--deep);color:var(--deepink)}
+nav a span{font-size:12px;opacity:.7}
+section{padding-top:20px}
+h2{font-size:20px;margin:0 0 10px;display:flex;align-items:baseline;gap:8px}
+h2 span{font-size:13px;color:var(--sub);font-weight:400}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px 10px}
+.gn{font-weight:700;font-size:18px;line-height:1.3}
+.gn i{font-style:normal;font-weight:500;color:var(--sub);font-size:15px}
+.org{display:inline-block;font-size:13px;font-weight:700;line-height:1.4;padding:3px 8px;border-radius:6px;margin-right:8px;vertical-align:2px;white-space:nowrap}
+.org.kr{background:var(--kr);color:#fff}
+.org.im{border:1.5px solid var(--acc);color:var(--acc);padding:1.5px 6.5px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tag{font-size:12px;padding:3px 8px;border-radius:6px;background:var(--chip);color:var(--sub);white-space:nowrap}
+.tag.cold{background:var(--cold);color:var(--coldink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line)}
+.sz{font-weight:700;font-size:16px}
+.spec{font-size:14px;color:var(--sub)}
+.pr{font:800 21px/1 Archivo,sans-serif;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;grid-row:span 2}
+.pr small{font:500 13px "IBM Plex Sans KR",sans-serif;color:var(--sub);margin-left:2px}
+.pr.ask{font:500 15px "IBM Plex Sans KR",sans-serif;color:var(--acc)}
+.vat{display:block;font:500 11px "IBM Plex Sans KR",sans-serif;color:var(--acc);margin-top:4px}
+footer{margin-top:24px;padding:20px 0 8px;border-top:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.7}
+footer b{color:var(--ink)}
+.draft{font-size:12px;color:var(--sub);text-align:center;margin:14px 0 0}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:30;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.bar .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;border-radius:12px;text-decoration:none;font-weight:700;font-size:16px;padding:0 16px;white-space:nowrap}
+.btn:focus-visible,nav a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.main{background:var(--acc);color:#fff}
+.sub{background:var(--chip);color:var(--ink);font-weight:500;padding:0 14px}
+.sub svg{width:18px;height:18px}
+[hidden]{display:none!important}
+.fixbox{background:light-dark(#fdeedd,#3a2614);border:1.5px solid var(--acc);border-radius:14px;padding:14px 16px;margin:0 0 14px}
+.fixbox b{color:var(--acc);font-size:15px}.fixbox p{margin:6px 0 0;font-size:15px}
+fieldset.need{border:2px solid var(--acc)}fieldset.need legend i{background:var(--acc)}
+.loginrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:center;margin-top:20px;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line);text-decoration:none;color:var(--sub);font-size:15px}
+.loginrow b{color:var(--kr)}
+.narrow{max-width:560px;padding-top:18px;padding-bottom:40px}
+.back{display:inline-flex;align-items:center;min-height:44px;color:var(--sub);text-decoration:none;font-size:15px}
+h1{font-size:26px;line-height:1.25;margin:6px 0 8px;letter-spacing:-.3px}
+.lead{color:var(--sub);margin:0 0 18px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin:0 0 14px}
+fieldset.card{min-width:0}
+legend{font-weight:700;font-size:17px;padding:0;margin-bottom:12px;display:flex;align-items:center;gap:8px;float:left;width:100%}
+legend+*{clear:both}
+legend i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--deep);color:var(--deepink);font-size:13px;display:inline-grid;place-items:center}
+.f{display:block;margin-bottom:14px}
+.f>span{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+.f small{color:var(--sub);font-weight:400;margin-left:4px}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,.out{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;min-height:48px}
+textarea{resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--kr)}
+input.bad{border-color:#d64545!important}input.ok{border-color:var(--kr)!important}
+.out{display:block;color:var(--sub);background:var(--chip);border-color:transparent}
+.out.on{color:var(--ink);font-weight:500}
+.pin{letter-spacing:6px;font-family:Archivo,sans-serif!important}
+.inrow{display:flex;gap:8px}.inrow input{flex:1}.inrow .btn{min-height:48px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.hint{display:block;font-style:normal;font-size:13px;color:var(--sub);margin-top:6px}
+.hint.top{margin:0 0 10px}.hint.okm{color:var(--kr);font-weight:500}.hint.badm{color:#d64545}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;margin-bottom:6px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--kr);flex:none}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg label{position:relative}.seg input{position:absolute;opacity:0;inset:0}
+.seg b{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px;border-radius:10px;border:1.5px solid var(--line);font-size:14px;font-weight:500;cursor:pointer;line-height:1.3}
+.seg input:checked+b{border-color:var(--kr);background:var(--kr);color:#fff}
+.seg input:focus-visible+b{outline:3px solid var(--acc);outline-offset:2px}
+.file{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px;padding:10px 14px;border:1.5px dashed var(--line);border-radius:10px;margin-bottom:10px;cursor:pointer;position:relative}
+.file input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.file b{font-weight:500;font-size:15px;white-space:nowrap}
+.file span{font-size:13px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.file.has{border-style:solid;border-color:var(--kr)}.file.has span{color:var(--kr);font-weight:500}
+.terms summary,.helps summary{cursor:pointer;color:var(--sub);font-size:14px;min-height:36px;display:flex;align-items:center}
+.terms p{font-size:13px;color:var(--sub);margin:6px 0 0;line-height:1.7}
+.btn{border:0;cursor:pointer;font-family:inherit}
+.btn.full{width:100%}.btn.big{min-height:58px;font-size:17px}
+.btn:disabled{background:var(--chip);color:var(--sub);cursor:not-allowed}
+.msg{font-size:14px;color:var(--sub);margin:10px 0 0;min-height:20px}.center{text-align:center}
+.helps{margin-top:8px}.helps details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 16px 12px;margin-bottom:12px}
+.helps p{font-size:14px;color:var(--sub);margin:4px 0 12px}
+.toreg{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:16px;border-radius:14px;background:var(--chip);text-decoration:none;color:var(--sub);font-size:15px}
+.toreg b{color:var(--kr)}
+.done{text-align:center;padding:20px 0 10px}.done svg{width:64px;height:64px}
+.sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;font-size:15px}
+.sum dt{color:var(--sub)}.sum dd{margin:0;font-weight:500;text-align:right}
+.ohead{display:flex;justify-content:space-between;align-items:center;padding-top:14px}
+.ohead small{display:block;font-size:13px;color:var(--sub)}.ohead b{font-size:19px}
+.due{margin:10px 0;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:15px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.due b{font:700 17px "IBM Plex Sans KR",sans-serif;color:var(--kr)}
+.due.late{border-color:var(--acc)}.due.late b{color:var(--acc)}
+.due small{color:var(--sub);font-size:13px;flex-basis:100%}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:0 12px;margin-bottom:6px}
+.search svg{width:20px;height:20px;color:var(--sub);flex:none}
+.search input{border:0!important;background:transparent!important;padding:12px 0!important}
+.onav{top:66px}
+.fav h2 span{font-size:13px}
+.frow{grid-template-columns:minmax(0,1fr) auto}
+.frow .nm{font-weight:700;font-size:15px}.frow .nm .org{font-size:11px;padding:1px 6px;margin-right:6px}
+.orow{grid-template-columns:minmax(0,1fr) auto}
+.orow .pr{grid-row:auto;font-size:18px}
+.step{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;justify-self:end}
+.step button{width:44px;height:42px;border:0;background:transparent;color:var(--ink);font-size:22px;cursor:pointer;font-family:inherit}
+.step button:disabled{opacity:.3;cursor:not-allowed}
+.step output{min-width:30px;text-align:center;font:700 17px Archivo,sans-serif}
+.row.on{background:light-dark(#f0f7f2,#17261d)}.row.on .step{border-color:var(--kr)}.row.on .step output{color:var(--kr)}
+.row.sold .sz,.row.sold .spec,.row.sold .pr,.row.sold .nm{opacity:.4}
+.soldtag{display:inline-block;font-size:12px;font-weight:500;padding:2px 7px;border-radius:6px;background:var(--chip);color:var(--sub);margin-left:8px;vertical-align:1px}
+.empty{text-align:center;color:var(--sub);padding:40px 0}
+.obar{display:flex!important;align-items:center;gap:12px}
+.osum{flex:1}.osum small{display:block;font-size:13px;color:var(--sub)}.osum b{font:800 22px Archivo,sans-serif}
+.obar .btn{min-width:130px}
+.cl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.cl b{font-size:15px}.cl span{font-size:13px;color:var(--sub)}.cl em{font-style:normal;font-weight:700;text-align:right;grid-row:span 2;align-self:center;white-space:nowrap}
+.tot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:12px 0 0;font-size:15px}
+.tot dt{color:var(--sub)}.tot dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.tot .g{font-weight:700;font-size:18px;color:var(--ink)}.tot dd.g{font:800 22px Archivo,sans-serif}
+.editbox p{margin:0 0 10px;font-size:14px;color:var(--sub)}
+.cancelask{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.btn.danger{background:#d64545;color:#fff}
+#dNew{margin-top:4px}
+.ocard{border-color:var(--kr);border-width:1.5px;margin:0 0 10px}
+.ocard.editing{border-color:var(--acc)}
+.oc-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.oc-h b{font-size:16px;color:var(--kr)}.ocard.editing .oc-h b{color:var(--acc)}.oc-h span{font-size:13px;color:var(--sub)}
+.ocard p{margin:0 0 12px;font-size:15px}.ocard p small{color:var(--sub);font-size:13px}
+.hband{--bt:light-dark(#4c6b58,#9fbcaa);background:light-dark(#e8f2eb,#15261d);color:light-dark(#2f4a3a,#d6e6db)}
+.hband .wrap{padding-top:12px;padding-bottom:16px}
+.hband p{margin:0 0 4px;font-size:14px;color:var(--bt)}
+.hband .shipl{font-size:16px;gap:3px}.hband .shipl b{color:light-dark(#1f6b45,#6fd09b)}
+.hband small{display:block;margin-top:10px;padding-top:10px;border-top:1px solid light-dark(#cfe2d5,#26392d);font-size:13px;color:var(--bt)}
+.shipband{margin:14px 0 2px;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.shipband p{margin:0 0 4px;font-size:14px;color:var(--sub)}
+.shipl{display:flex;flex-direction:column;gap:2px;font-size:15px;flex-basis:100%}
+.shipl b{color:var(--kr)}.due.late .shipl b{color:var(--acc)}
+.ocard .shipl{font-size:14px;margin:6px 0 4px}
+h2{flex-wrap:wrap}.cship{font-style:normal;font-size:13px;font-weight:500;color:var(--kr);margin-left:auto}
+.cg{font-size:14px;font-weight:700;color:var(--kr);padding:12px 0 2px;border-bottom:1px solid var(--line)}.cg:first-child{padding-top:0}
+.cust{margin:14px 0 10px}.cust .ch{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cust .ch b{font-size:19px}.cust .ch a{font-size:14px;color:var(--sub);text-decoration:none;min-height:44px;display:flex;align-items:center}
+.cust p{margin:2px 0 0;font-size:14px;color:var(--sub)}
+.onav{top:72px}.onav>.wrap:not(#onav){display:block;padding:10px 16px 0;overflow:visible}.onav .search{margin:0}
+.oband{background:light-dark(#e8f2eb,#15261d)}
+.oband .due{background:transparent;border:0;margin:0 auto;padding:12px 16px 14px;max-width:720px;border-radius:0}
+.ocard:not([hidden]){margin-top:12px}
+.mini{display:flex;gap:8px;align-items:baseline;padding:8px 16px 0;max-width:720px;margin:0 auto;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini b{color:var(--ink);font-size:14px}.mini em{font-style:normal;color:var(--kr);font-weight:500}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:31;display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);top:auto}
+.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;font-size:12px;font-weight:500;color:var(--sub);text-decoration:none}
+.tabbar a svg{width:22px;height:22px}.tabbar a.on{color:var(--kr);font-weight:700}
+#v-order .bar{bottom:calc(58px + env(safe-area-inset-bottom));padding-bottom:10px}
+#v-order{padding-bottom:70px}.hist{padding-bottom:90px}
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 12px}
+.mnav b{font-size:18px}.mnav .btn{min-height:44px;width:44px;padding:0;font-size:22px}
+.msum{display:grid;gap:10px}.msum .big{font:800 26px Archivo,"IBM Plex Sans KR",sans-serif}.msum small{color:var(--sub);font-size:13px}
+.dfind{margin:4px 0 0}
+.hday{padding:16px;margin-bottom:12px;transition:box-shadow .3s}
+.hday.flash{box-shadow:0 0 0 3px var(--acc)}
+.hd-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.hd-h b{font-size:17px}.hd-h span{font-size:13px;color:var(--sub)}
+.st{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;margin-left:6px;vertical-align:1px}
+.st.ok{background:light-dark(#e3f1e8,#173022);color:var(--kr)}.st.edit{background:light-dark(#fdeedd,#3a2614);color:var(--acc)}.st.cancel{background:var(--chip);color:var(--sub)}
+.hd-b{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:8px 0 4px}
+.hd-b span{font-size:15px}.hd-b b{font:800 19px Archivo,sans-serif;white-space:nowrap}
+.hday.cx .hd-b span,.hday.cx .hd-b b{text-decoration:line-through;color:var(--sub)}
+.ded{display:inline-block;font-size:12px;font-weight:500;color:var(--acc);margin-bottom:6px}
+.hd-a.three{grid-template-columns:1fr 1fr 1fr}.hd-a{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.hd-a .btn{min-height:44px;font-size:15px}
+.itemsum summary{cursor:pointer;font-weight:700;font-size:16px;min-height:28px;display:flex;align-items:center}
+.ir{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.ir:first-of-type{margin-top:8px}.ir span{color:var(--sub);white-space:nowrap}.ir b{white-space:nowrap;text-align:right;min-width:90px}
+.docw{padding-bottom:110px}
+.docbar .wrap{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px}
+.dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:4px}.dh h1{margin:0}.dh span{font-size:13px;color:var(--sub);white-space:nowrap}
+.dsub{font-size:14px;color:var(--sub);margin:4px 0 14px}.dsub b{color:var(--acc)}
+.dbig{font:800 30px Archivo,"IBM Plex Sans KR",sans-serif}
+.dsec{font-size:14px;font-weight:700;color:var(--kr);margin:0 0 8px;display:flex;justify-content:space-between}
+.dkv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px;margin:0}.dkv dt{color:var(--sub)}.dkv dd{margin:0}
+.dln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.dln b{font-size:15px}.dln span{font-size:13px;color:var(--sub)}.dln em{font-style:normal;font-weight:700;text-align:right;grid-row:span 2;align-self:center;white-space:nowrap}
+.dln.minus b,.dln.minus em{color:var(--acc)}
+.dsum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;font-size:15px;border-top:1px solid var(--line);padding-top:10px;margin:8px 0 0}
+.dsum dd{margin:0;text-align:right}.dsum .g{font-weight:700;font-size:18px}
+.dday{font-size:15px;font-weight:700;display:flex;justify-content:space-between;padding:12px 0 4px;border-top:2px solid var(--ink)}.dday:first-of-type{border-top:0;padding-top:0}
+.dsubt{display:flex;justify-content:space-between;font-size:14px;color:var(--sub);padding:6px 0 4px;border-top:1px dashed var(--line)}
+.toggle{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font:inherit;font-weight:500;color:var(--ink);cursor:pointer;margin-top:4px}
+.cxmark{position:relative}.cxmark::after{content:'취소';position:absolute;top:40px;right:10px;transform:rotate(-12deg);border:3px solid var(--sub);color:var(--sub);font:800 26px "IBM Plex Sans KR",sans-serif;padding:2px 14px;border-radius:8px;opacity:.7;pointer-events:none}
+.fit{overflow:hidden;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.paper{width:794px;background:#fff;padding:48px 40px;transform-origin:0 0;font-family:"Malgun Gothic","IBM Plex Sans KR",sans-serif;color:#000;position:relative}
+.paper h1{text-align:center;font-size:34px;font-weight:400;text-decoration:underline;text-underline-offset:6px;margin:0 0 4px;letter-spacing:4px}
+.paper .no{text-align:right;font-size:11px;color:#444;margin-bottom:8px}
+.pt{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.pt td{border:1px solid #000;padding:4px 5px;text-align:center;word-break:keep-all}
+.pt td.em{font-size:9.5px;word-break:break-all}.pt .v{font-weight:700;width:24px;line-height:1.4}.pt .k{font-weight:700;width:72px}
+.ptw{position:relative}.ptw img{position:absolute;width:30px;left:318px;top:22px;opacity:.9}
+.ptot{display:flex;justify-content:flex-end;gap:30px;font-weight:700;font-size:16px;padding:8px 10px;border-bottom:1px solid #000;margin-top:10px}
+.pit{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}.pit th{background:#1d2b5c;color:#fff;font-weight:500;padding:3px;border:1px solid #000}
+.pit td{border:1px solid #000;padding:3px 5px;text-align:center}.pit td.r{text-align:right}.pit tr.pst td{background:#eef1f6;font-weight:700}.pit tr.gt td{background:#1d2b5c;color:#fff;font-weight:700}
+.pit tr.mi td{color:#c4410c}
+.pbank{font-size:11px;text-decoration:underline;margin-top:8px}
+.paper.cxmark::after{top:60px;right:60px;font-size:40px}
+.busy{position:fixed;inset:0;z-index:80;background:rgba(255,255,255,.55);display:grid;place-items:center}
+.spin{width:42px;height:42px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--kr);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+.terms-link{font-size:14px;color:var(--kr);display:inline-flex;min-height:36px;align-items:center}
+footer a{color:var(--kr)}
+.policy h2{font-size:17px;margin:22px 0 6px}.policy p,.policy li{font-size:15px}.policy ul{padding-left:20px;margin:6px 0}
+.policy table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}.policy td,.policy th{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.policy th{background:var(--chip);font-weight:500}.policy td:first-child,.policy th:first-child{white-space:nowrap;width:1%}
+@media print{body.printing>*:not(#v-doc){display:none!important}body.printing #v-doc>*:not(.docw){display:none!important}
+ body.printing .docw>*:not(#docOrig){display:none!important}body.printing #docOrig{display:block!important}
+ body.printing .fit{box-shadow:none;height:auto!important;overflow:visible}body.printing #docPaper{transform:none!important;width:100%;padding:0}
+ body.printing{padding:0;background:#fff}@page{size:A4;margin:12mm}}
+.toast{position:fixed;left:50%;bottom:150px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;font-weight:500;z-index:50;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){.toast,.hday{transition:none}}
+.ocard .two,.editbox .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px}
+.addtag{font-style:normal;font-size:12px;font-weight:700;color:var(--acc);margin-left:6px}
+@media(max-width:420px){.brand{font-size:22px}.brand small{font-size:12px}.week{font-size:12px}.week b{font-size:13px}.seg{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
+@media(max-width:380px){.sub span{display:none}.brand{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="brand">PROJECT88<small>프로젝트88 · 품목/단가표</small></div>
+  <div class="week">주간 단가<b id="week"></b></div>
+</div></header>
+<div class="view" id="v-price">
+<div class="hband"><div class="wrap" id="shipP"></div></div>
+<nav><div class="wrap" id="nav"></div></nav>
+<main class="wrap" id="list"></main>
+<div class="wrap">
+  <a class="loginrow" href="#login"><span>이미 등록된 거래처이신가요?</span><b>로그인하고 발주하기 →</b></a>
+  <footer id="footInfo"></footer>
+</div>
+<div class="bar"><div class="wrap">
+  <a class="btn main" href="#register" id="reg">거래처 등록 신청</a>
+  <a class="btn sub" href="tel:01028696186" title="010-2869-6186"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span>전화</span></a>
+  <a class="btn sub" href="https://pf.kakao.com/_xoLUeX/chat" target="_blank" rel="noopener" id="kko"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7l-1 3.6c-.1.4.3.7.6.5l4.3-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8.1S17.5 3 12 3z"/></svg><span>카카오톡</span></a>
+</div></div>
+</div>
+
+<!-- 로그인 -->
+<div class="view" id="v-login" hidden>
+<div class="wrap narrow">
+  <a class="back" href="#">← 단가표</a>
+  <h1>거래처 로그인</h1>
+  <p class="lead">등록된 사업자등록번호와 PIN으로 로그인해 주세요.</p>
+  <form class="card" id="loginForm" novalidate>
+    <label class="f"><span>사업자등록번호</span><input id="lBiz" inputmode="numeric" autocomplete="username" placeholder="000-00-00000" maxlength="12"></label>
+    <label class="f"><span>PIN (숫자 6자리)</span><input id="lPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="●●●●●●" maxlength="6" class="pin"></label>
+    <label class="chk"><input type="checkbox" id="lKeep" checked> 이 기기에서 30일 동안 로그인 유지</label>
+    <button class="btn main full" id="lBtn" type="submit" disabled>로그인</button>
+    <p class="msg" id="lMsg" role="status"></p>
+  </form>
+  <form class="card" id="npForm" novalidate hidden>
+    <b style="font-size:17px">새 PIN을 설정해 주세요</b>
+    <p class="lead" style="margin:4px 0 14px">임시 PIN으로 로그인했어요. 앞으로 쓸 숫자 6자리를 정해주세요.</p>
+    <div class="two"><label class="f"><span>새 PIN</span><input id="np1" type="password" inputmode="numeric" maxlength="6" class="pin" autocomplete="new-password"></label>
+    <label class="f"><span>새 PIN 확인</span><input id="np2" type="password" inputmode="numeric" maxlength="6" class="pin" autocomplete="new-password"></label></div>
+    <button class="btn main full" type="submit">PIN 저장</button>
+    <p class="msg" id="npMsg" role="status"></p>
+  </form>
+  <div class="helps">
+    <details><summary>PIN을 잊으셨나요?</summary><p>카카오톡 채널 <b>프로젝트88</b>로 사업자등록번호와 함께 요청해 주시면, 확인 후 PIN 재설정 안내를 보내드려요.</p><a class="btn sub full" href="https://pf.kakao.com/_xoLUeX/chat" target="_blank" rel="noopener">카카오톡으로 요청하기</a></details>
+    <a class="toreg" href="#register">처음이신가요? <b>거래처 등록 신청 →</b></a>
+  </div>
+</div>
+</div>
+
+<!-- 등록 신청 -->
+<div class="view" id="v-register" hidden>
+<div class="wrap narrow">
+  <a class="back" href="#">← 단가표</a>
+  <h1 id="rTitle">거래처 등록 신청</h1>
+  <p class="lead" id="rLead">한 번 등록하시면 다음부터는 로그인만으로 바로 발주하실 수 있어요. 승인 후 카카오톡과 이메일로 안내드립니다.</p>
+  <div class="fixbox" id="fixBox" hidden><b>보완이 필요한 내용</b><p id="fixMsg"></p></div>
+  <form id="regForm" novalidate>
+    <fieldset class="card"><legend><i>1</i>사업자 정보</legend>
+      <label class="f"><span>사업자등록번호 *</span>
+        <div class="inrow"><input id="rBiz" inputmode="numeric" placeholder="000-00-00000" maxlength="12"><button type="button" class="btn sub" id="rBizBtn">조회</button></div>
+        <em class="hint" id="rBizMsg">숫자 10자리를 입력하고 조회를 눌러주세요</em></label>
+      <label class="f"><span>상호 *</span><input id="rName" data-req placeholder="사업자등록증상 상호"></label>
+      <label class="f"><span>매장명 <small>선택 (사업자등록증과 매장 상호명이 다른 경우)</small></span><input id="rStore" placeholder="예) OO카페 역삼점"></label>
+      <label class="f"><span>대표자 *</span><input id="rCeo" data-req></label>
+      <label class="f"><span>소재지 *</span><input id="rAddr" data-req placeholder="사업자등록증상 주소"></label>
+      <div class="two"><label class="f"><span>업태 *</span><input id="rType" data-req placeholder="예) 음식점업"></label>
+      <label class="f"><span>종목 *</span><input id="rItem" data-req placeholder="예) 커피 전문점"></label></div>
+      <div class="f"><span>과세유형</span><output id="rTax" class="out">신청 후 국세청 정보로 확인해요</output></div>
+    </fieldset>
+
+    <fieldset class="card"><legend><i>2</i>담당자·연락</legend>
+      <label class="f"><span>담당자명 *</span><input id="rMgr" data-req></label>
+      <label class="f"><span>휴대폰 *</span><input id="rTel" inputmode="numeric" placeholder="010-0000-0000" maxlength="13"></label>
+      <label class="f"><span>이메일 *</span><input id="rMail" type="email" inputmode="email" placeholder="거래명세서·계산서 수신용"></label>
+      <div class="f"><span>거래명세서 받는 방법 *</span>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="rCh" value="both" checked><b>카카오톡 + 이메일</b></label>
+          <label><input type="radio" name="rCh" value="kakao"><b>카카오톡</b></label>
+          <label><input type="radio" name="rCh" value="mail"><b>이메일</b></label>
+        </div></div>
+    </fieldset>
+
+    <fieldset class="card"><legend><i>3</i>배송 정보</legend>
+      <label class="chk"><input type="checkbox" id="rSame"> 소재지와 같은 주소로 받기</label>
+      <label class="f"><span>배송지 *</span><input id="rShip" data-req></label>
+      <label class="f"><span>매장 출입 방법 <small>선택</small></span><textarea id="rMemo" rows="2" placeholder="예) 새벽 배송 시 후문 이용"></textarea></label>
+    </fieldset>
+
+    <fieldset class="card" id="fs4"><legend><i>4</i>서류 첨부</legend>
+      <p class="hint top">사진(JPG·PNG) 또는 PDF 파일을 올려주세요.</p>
+      <label class="file" id="fBizBox"><input type="file" id="fBiz" accept="image/*,.pdf"><b>사업자등록증 *</b><span>파일 선택</span></label>
+      <label class="file" id="fBankBox"><input type="file" id="fBank" accept="image/*,.pdf"><b>통장 사본 *</b><span>파일 선택</span></label>
+    </fieldset>
+
+    <fieldset class="card" id="fs5"><legend><i>5</i>PIN 설정</legend>
+      <p class="hint top">로그인할 때 사용할 숫자 6자리예요.</p>
+      <div class="two"><label class="f"><span>PIN *</span><input id="rPin" type="password" inputmode="numeric" maxlength="6" class="pin" autocomplete="new-password"></label>
+      <label class="f"><span>PIN 확인 *</span><input id="rPin2" type="password" inputmode="numeric" maxlength="6" class="pin" autocomplete="new-password"></label></div>
+      <em class="hint" id="rPinMsg"></em>
+    </fieldset>
+
+    <fieldset class="card"><legend><i>6</i>동의</legend>
+      <label class="chk"><input type="checkbox" id="rAgree"> 개인정보 수집·이용에 동의합니다 (필수)</label>
+      <a class="terms-link" href="#privacy">개인정보 처리방침 보기</a>
+    </fieldset>
+
+    <button class="btn main full big" id="rBtn" type="submit" disabled>등록 신청하기</button>
+    <p class="msg center" id="rLeft"></p>
+  </form>
+</div>
+</div>
+
+<!-- 접수 완료 / 승인 대기 -->
+<div class="view" id="v-pending" hidden>
+<div class="wrap narrow">
+  <div class="done">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--kr)"/><path d="M19 33l9 9 17-19" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1 id="pTitle">등록 신청이 접수되었습니다</h1>
+    <p class="lead">서류 확인 후 승인되면 <b>카카오톡과 이메일</b>로 안내드립니다.<br>승인 전 로그인하시면 이 화면이 표시돼요.</p>
+  </div>
+  <dl class="card sum" id="pSum"></dl>
+  <a class="btn main full" href="#">단가표 보기</a>
+  <a class="btn sub full" href="https://pf.kakao.com/_xoLUeX/chat" target="_blank" rel="noopener" style="margin-top:8px">카카오톡으로 문의하기</a>
+</div>
+</div>
+
+<!-- 발주서 -->
+<div class="view" id="v-order" hidden>
+<div class="wrap">
+  <div class="card cust">
+    <div class="ch"><b id="custName"></b><a href="#login" id="logout">로그아웃</a></div>
+    <p id="custBiz"></p><p id="custAddr"></p>
+  </div>
+</div>
+<div class="oband" id="oband"><div class="due" id="due"></div></div>
+<div class="wrap"><div id="ocard" hidden></div></div>
+<nav class="onav">
+  <div class="mini" id="omini" hidden></div>
+  <div class="wrap"><label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="품목 검색 (예: 새우, 딸기, 호주)" autocomplete="off"></label></div>
+  <div class="wrap" id="onav"></div>
+</nav>
+<div class="wrap" id="olist"></div>
+<div class="bar"><div class="wrap obar">
+  <div class="osum"><small id="ocnt">품목을 담아주세요</small><b id="otot">0원</b></div>
+  <button class="btn main" id="oNext" disabled>발주 확인</button>
+</div></div>
+</div>
+
+<!-- 발주 확인 -->
+<div class="view" id="v-confirm" hidden>
+<div class="wrap narrow">
+  <a class="back" href="#order">← 품목 수정</a>
+  <h1 id="cTitle">발주 내용을 확인해 주세요</h1>
+  <p class="lead" id="cDue"></p>
+  <div class="card"><div id="cLines"></div>
+    <dl class="tot"><dt>공급가</dt><dd id="cSup"></dd><dt>부가세</dt><dd id="cVat"></dd><dt class="g">합계</dt><dd class="g" id="cTot"></dd></dl></div>
+  <div class="card"><dl class="sum"><dt>배송지</dt><dd id="cShip"></dd><dt>받는 분</dt><dd id="cRecv"></dd><dt>명세서 발송</dt><dd id="cChan"></dd></dl></div>
+  <label class="f"><span>요청사항 <small>선택</small></span><textarea id="cNote" rows="2" placeholder="예) 딸기는 단단한 것으로 부탁드려요"></textarea></label>
+  <button class="btn main full big" id="cOk">발주 확정</button>
+  <p class="msg center">확정하면 거래명세서가 바로 발송돼요</p>
+</div>
+</div>
+
+
+<!-- 내 거래내역 -->
+<div class="view" id="v-history" hidden>
+<div class="wrap narrow hist">
+  <div class="ohead">
+    <div><small>로그인 거래처</small><b id="hName"></b></div>
+    <a class="back" href="#login" id="logout2">로그아웃</a>
+  </div>
+  <h1>내 거래내역</h1>
+  <div class="mnav"><button type="button" class="btn sub" id="mPrev" aria-label="이전 달">‹</button><b id="mLabel"></b><button type="button" class="btn sub" id="mNext" aria-label="다음 달">›</button></div>
+  <div class="card msum" id="mSum"></div>
+  <label class="f dfind"><span>날짜로 찾기</span><input type="date" id="dFind"></label>
+  <p class="msg" id="dFindMsg"></p>
+  <div id="hList"></div>
+  <details class="card itemsum" id="iSum"></details>
+</div>
+</div>
+<div class="tabbar" id="tabbar" hidden>
+  <a href="#order" data-tab="order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11h11l2-8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>발주하기</a>
+  <a href="#history" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>내 거래내역</a>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+
+<!-- 거래명세서 · 거래원장 -->
+<div class="view" id="v-doc" hidden>
+<div class="wrap narrow docw">
+  <a class="back" href="#" id="docBack">← 돌아가기</a>
+  <div id="docCard"></div>
+  <div id="docOrig" hidden><div class="fit" id="docFit"><div class="paper" id="docPaper"></div></div></div>
+  <button class="toggle" type="button" id="docToggle">원본 양식(A4) 보기</button>
+</div>
+<div class="bar docbar"><div class="wrap"><button class="btn sub" type="button" id="docImg">이미지 저장</button><button class="btn main" type="button" id="docPdf">PDF 저장</button></div></div>
+</div>
+
+<!-- 발주 완료 -->
+<div class="view" id="v-done" hidden>
+<div class="wrap narrow">
+  <div class="done">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--kr)"/><path d="M19 33l9 9 17-19" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1 id="dTitle">발주가 완료되었습니다</h1>
+    <p class="lead" id="dLead"></p>
+  </div>
+  <dl class="card sum" id="dSum"></dl>
+  <button class="btn main full" type="button" id="dDoc">거래명세서 보기</button>
+  <p class="msg center" id="dDocMsg"></p>
+  <div class="card editbox" id="dEdit">
+    <p id="dLimit"></p>
+    <div class="two"><button class="btn sub full" type="button" id="dMod">발주 수정</button><button class="btn sub full" type="button" id="dCan">발주 취소</button></div>
+    <div class="cancelask" id="dAsk" hidden><p>발주를 취소할까요? 거래처에 취소 안내가 함께 발송돼요.</p><div class="two"><button class="btn danger full" type="button" id="dCanOk">취소 확정</button><button class="btn sub full" type="button" id="dCanNo">돌아가기</button></div></div>
+  </div>
+  <a class="btn sub full" href="#order" id="dNew">새 발주하기</a>
+</div>
+</div>
+
+
+<!-- 개인정보 처리방침 -->
+<div class="view" id="v-privacy" hidden>
+<div class="wrap narrow policy">
+  <a class="back" href="javascript:history.back()">← 돌아가기</a>
+  <h1>개인정보 처리방침</h1>
+  <p class="lead">프로젝트88(이하 "회사")은 도매 거래처 등록과 발주 서비스를 제공하면서 아래와 같이 개인정보를 처리합니다.</p>
+
+  <h2>1. 수집하는 항목</h2>
+  <table>
+    <tr><th>구분</th><th>항목</th></tr>
+    <tr><td>필수</td><td>사업자등록번호, 상호, 대표자명, 사업장 소재지, 업태·종목, 담당자 성명, 휴대폰 번호, 이메일, 배송지, 사업자등록증 사본, 통장 사본, 로그인 PIN(암호화 저장)</td></tr>
+    <tr><td>선택</td><td>매장명, 매장 출입 방법</td></tr>
+    <tr><td>자동 생성</td><td>발주·거래 기록, 접수 시각</td></tr>
+  </table>
+
+  <h2>2. 이용 목적</h2>
+  <ul><li>거래처 등록 신청 확인과 승인</li><li>발주 접수, 상품 배송</li><li>거래명세서·거래원장 발행과 발송, 대금 정산</li><li>문의 응대와 공지 전달</li></ul>
+
+  <h2>3. 보유 기간</h2>
+  <ul><li>거래처 정보와 거래 기록: 거래 종료 후 관계 법령에서 정한 기간 동안 보관한 뒤 파기합니다.</li>
+  <li>승인되지 않은 등록 신청: 신청일로부터 3개월 이내 파기합니다.</li></ul>
+
+  <h2>4. 처리 위탁과 국외 이전</h2>
+  <table>
+    <tr><th>받는 곳</th><th>업무</th></tr>
+    <tr><td>Google LLC (미국 등 Google 데이터센터)</td><td>거래 데이터·서류 저장, 거래명세서 이메일 발송</td></tr>
+    <tr><td>택배사</td><td>수산 상품 택배 배송 (받는 분, 주소, 연락처)</td></tr>
+  </table>
+  <p>카카오 알림톡을 도입하면 발송 대행사를 이 표에 추가해 안내합니다.</p>
+
+  <h2>5. 제3자 제공</h2>
+  <p>위 위탁 외에 개인정보를 제3자에게 제공하지 않습니다. 법령에 따라 요청받은 경우는 예외입니다.</p>
+
+  <h2>6. 파기 방법</h2>
+  <p>보유 기간이 끝난 정보는 시트에서 삭제하고, 서류 파일은 저장소에서 영구 삭제합니다.</p>
+
+  <h2>7. 정보주체의 권리</h2>
+  <p>언제든지 본인 정보의 열람, 정정, 삭제, 처리 정지를 요청할 수 있습니다. 아래 연락처로 요청해 주시면 지체 없이 처리합니다.</p>
+
+  <h2>8. 개인정보 보호책임자</h2>
+  <p id="privOwner">아래 사업자 정보의 대표자 연락처로 요청해 주세요.</p>
+
+  <p style="color:var(--sub);font-size:13px;margin-top:22px">시행일: 2026년 12월</p>
+</div>
+</div>
+
+<div class="busy" id="busy" hidden><div class="spin"></div></div>
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+<script src="app.js"></script>
+
+</body>
+</html>

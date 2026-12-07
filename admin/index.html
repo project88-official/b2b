@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프로젝트88 관리자</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 혼자 운영하는 도매상의 업무 수첩. 빠르게 훑고 바로 처리.
+   IDEA: 새벽 시장 출고 전표 — 날짜 한 장에 발주·출고·정산이 묶임.
+   PICTURE: 상단 날짜 바와 큰 숫자 요약 카드가 첫 화면의 중심.
+   COLOUR and TYPE: 고객 화면과 같은 진한 숲색 헤더, 연한 초록 띠, 주황 포인트. 숫자는 Archivo.
+   LAYOUT: 상단 고정(헤더+날짜 바), 하단 탭 5개, 한 열 카드. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f5f2,#0f1512);--card:light-dark(#fff,#18201c);--ink:light-dark(#151a17,#eef1ee);
+  --sub:light-dark(#5d665f,#9aa59d);--line:light-dark(#e3e6e1,#26302a);
+  --deep:light-dark(#0d241a,#0a1f15);--deepink:#f3f6f2;--acc:light-dark(#e8730c,#ff9a3d);
+  --kr:light-dark(#1f6b45,#2e8a5b);--pale:light-dark(#e8f2eb,#15261d);--chip:light-dark(#eef1ec,#1f2924);
+  --red:light-dark(#d64545,#ff7b7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+[hidden]{display:none!important}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header{background:var(--deep);color:var(--deepink);position:sticky;top:0;z-index:20}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px 12px}
+.brand{font:800 22px/1 Archivo,sans-serif}.brand small{display:block;font:500 12px/1.4 "IBM Plex Sans KR",sans-serif;opacity:.75;margin-top:5px}
+.top a{color:var(--deepink);opacity:.8;font-size:14px;text-decoration:none;min-height:44px;display:flex;align-items:center}
+.datebar{background:var(--pale);border-bottom:1px solid var(--line);color:var(--ink)}
+.datebar .wrap{display:flex;align-items:center;gap:8px;padding:8px 16px}
+.datebar b{flex:1;text-align:center;font-size:17px}.datebar b em{font-style:normal;font-size:12px;font-weight:700;color:#fff;background:var(--kr);border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:2px}
+.ib{width:44px;height:44px;border:0;border-radius:10px;background:var(--card);color:var(--ink);font-size:20px;cursor:pointer;display:grid;place-items:center;position:relative;flex:none}
+.ib input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ib svg{width:20px;height:20px}
+.today{border:0;background:var(--kr);color:#fff;border-radius:10px;height:44px;padding:0 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex:none}
+h2{font-size:18px;margin:22px 0 10px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+h2 span{font-size:13px;color:var(--sub);font-weight:400}h2 .r{margin-left:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;color:inherit;display:block}
+.grid2 .stat b{font-size:clamp(19px,5.6vw,26px);white-space:nowrap}
+.stat small{display:block;font-size:13px;color:var(--sub)}.stat b{font:800 26px/1.2 Archivo,"IBM Plex Sans KR",sans-serif;display:block;margin-top:4px}
+.stat i{font-style:normal;font-size:13px;color:var(--sub)}
+.stat.hot{border-color:var(--acc)}.stat.hot b{color:var(--acc)}
+.stat.wide{grid-column:1/-1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:10px;border:0;font:inherit;font-weight:700;font-size:15px;padding:0 14px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.main{background:var(--acc);color:#fff}.btn.sub{background:var(--chip);color:var(--ink);font-weight:500}.btn.ok{background:var(--kr);color:#fff}
+.btn.full{width:100%}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.ib:focus-visible,.tabs a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ord{padding:0;overflow:hidden}
+.oh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:14px 16px;cursor:pointer}
+.oh b{font-size:16px}.oh .amt{font:800 18px Archivo,sans-serif;text-align:right;white-space:nowrap}
+.oh small{color:var(--sub);font-size:13px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;grid-column:1/-1}
+.tg{font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;background:var(--chip);color:var(--sub);white-space:nowrap}
+.tg.g{background:light-dark(#e3f1e8,#173022);color:var(--kr)}.tg.o{background:light-dark(#fdeedd,#3a2614);color:var(--acc)}.tg.r{background:light-dark(#fde5e5,#3a1717);color:var(--red)}
+.ob{border-top:1px solid var(--line);padding:10px 16px 14px;font-size:14px}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;padding:5px 0}.ln span{color:var(--sub);white-space:nowrap}.ln b{white-space:nowrap;text-align:right}
+.note{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--chip);font-size:13px}
+.ord.cx .oh b,.ord.cx .amt{text-decoration:line-through;color:var(--sub)}
+.row2{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.row2 .btn{flex:1}
+.sec{font-size:14px;font-weight:700;color:var(--kr);margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ag{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.ag:first-of-type{border-top:0}.ag b{font-size:15px}.ag .n{font:800 20px Archivo,sans-serif;text-align:right;white-space:nowrap;grid-row:span 2;align-self:center}
+.ag small{color:var(--sub);font-size:13px}
+.org{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;margin-right:6px;vertical-align:1px}
+.org.kr{background:var(--kr);color:#fff}.org.im{border:1.5px solid var(--acc);color:var(--acc);padding:0 5px}
+.dl{display:grid;grid-template-columns:30px minmax(0,1fr);gap:2px 10px;padding:12px 0;border-top:1px solid var(--line)}
+.dl:first-of-type{border-top:0}.dl .no{width:26px;height:26px;border-radius:50%;background:var(--deep);color:var(--deepink);font:700 13px Archivo,sans-serif;display:grid;place-items:center;grid-row:span 4}
+.dl b{font-size:15px}.dl span{font-size:14px;color:var(--sub)}.dl em{font-style:normal;font-size:13px;color:var(--acc)}
+.cust{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.cust:first-of-type{border-top:0}.cust b{font-size:15px}.cust small{color:var(--sub);font-size:13px;grid-column:1}
+.cust .btn{grid-row:span 2;min-height:40px;font-size:14px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:8px 0}.kv dt{color:var(--sub)}.kv dd{margin:0}
+.ok{color:var(--kr);font-weight:500}
+input:not([type=checkbox]):not([type=date]),select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+textarea{resize:vertical}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--kr)}
+label.f{display:block;margin-bottom:12px}label.f>span{display:block;font-size:14px;font-weight:500;margin-bottom:5px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--kr)}
+.st{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.st button{width:42px;height:40px;border:0;background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
+.st output{min-width:28px;text-align:center;font:700 16px Archivo,sans-serif}
+.pi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.pi small{color:var(--sub)}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{font-weight:500;color:var(--sub);text-align:left;padding:6px 0;font-size:13px}
+.tbl td{padding:10px 0;border-top:1px solid var(--line);vertical-align:middle}.tbl td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl .btn{min-height:36px;font-size:13px;padding:0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chipb{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;min-height:38px;padding:0 12px;font:inherit;font-size:14px;cursor:pointer}.chipb.on{border-color:var(--kr);color:var(--kr);background:var(--pale)}
+.dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:4px}.dh h1{margin:0}.dh span{font-size:13px;color:var(--sub);white-space:nowrap}
+.dsub{font-size:14px;color:var(--sub);margin:4px 0 14px}.dsub b{color:var(--acc)}
+.dbig{font:800 30px Archivo,"IBM Plex Sans KR",sans-serif}
+.dsec{font-size:14px;font-weight:700;color:var(--kr);margin:0 0 8px;display:flex;justify-content:space-between}
+.dkv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px;margin:0}.dkv dt{color:var(--sub)}.dkv dd{margin:0}
+.dln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.dln b{font-size:15px}.dln span{font-size:13px;color:var(--sub)}.dln em{font-style:normal;font-weight:700;text-align:right;grid-row:span 2;align-self:center;white-space:nowrap}
+.dln.minus b,.dln.minus em{color:var(--acc)}
+.dsum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;font-size:15px;border-top:1px solid var(--line);padding-top:10px;margin:8px 0 0}
+.dsum dd{margin:0;text-align:right}.dsum .g{font-weight:700;font-size:18px}
+.dday{font-size:15px;font-weight:700;display:flex;justify-content:space-between;padding:12px 0 4px;border-top:2px solid var(--ink)}.dday:first-of-type{border-top:0;padding-top:0}
+.dsubt{display:flex;justify-content:space-between;font-size:14px;color:var(--sub);padding:6px 0 4px;border-top:1px dashed var(--line)}
+.toggle{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font:inherit;font-weight:500;color:var(--ink);cursor:pointer;margin-top:4px}
+.cxmark{position:relative}.cxmark::after{content:'취소';position:absolute;top:40px;right:10px;transform:rotate(-12deg);border:3px solid var(--sub);color:var(--sub);font:800 26px "IBM Plex Sans KR",sans-serif;padding:2px 14px;border-radius:8px;opacity:.7;pointer-events:none}
+.fit{overflow:hidden;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.paper{width:794px;background:#fff;padding:48px 40px;transform-origin:0 0;font-family:"Malgun Gothic","IBM Plex Sans KR",sans-serif;color:#000;position:relative}
+.paper h1{text-align:center;font-size:34px;font-weight:400;text-decoration:underline;text-underline-offset:6px;margin:0 0 4px;letter-spacing:4px}
+.paper .no{text-align:right;font-size:11px;color:#444;margin-bottom:8px}
+.pt{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.pt td{border:1px solid #000;padding:4px 5px;text-align:center;word-break:keep-all}
+.pt .v{font-weight:700;width:24px;line-height:1.4}.pt .k{font-weight:700;width:72px}
+.ptw{position:relative}.ptw img{position:absolute;width:30px;left:318px;top:22px;opacity:.9}
+.ptot{display:flex;justify-content:flex-end;gap:30px;font-weight:700;font-size:16px;padding:8px 10px;border-bottom:1px solid #000;margin-top:10px}
+.pit{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}.pit th{background:#1d2b5c;color:#fff;font-weight:500;padding:3px;border:1px solid #000}
+.pit td{border:1px solid #000;padding:3px 5px;text-align:center}.pit td.r{text-align:right}.pit tr.st td{background:#eef1f6;font-weight:700}.pit tr.gt td{background:#1d2b5c;color:#fff;font-weight:700}
+.pit tr.mi td{color:#c4410c}
+.pbank{font-size:11px;text-decoration:underline;margin-top:8px}
+.paper.cxmark::after{top:60px;right:60px;font-size:40px}
+.docv{position:fixed;inset:0;z-index:45;background:var(--bg);overflow:auto;padding-bottom:96px}
+.docv .dtop{position:sticky;top:0;z-index:2;background:var(--deep);color:var(--deepink);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px}
+.docv .dtop button{background:transparent;border:0;color:var(--deepink);font:inherit;font-size:15px;min-height:44px;cursor:pointer}
+.docv .dtop b{font-size:15px}
+.docv .dbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;z-index:3}
+.docv .dbar .btn{min-height:50px}
+.docv .wrap{padding-top:14px}
+.docv h1{font-size:24px;margin:0}
+.busy{position:fixed;inset:0;z-index:80;background:rgba(255,255,255,.55);display:grid;place-items:center}
+.spin{width:42px;height:42px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--kr);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hintp{font-size:13px;color:var(--sub);margin:6px 0 0;text-align:center}
+.warn{color:var(--acc)}
+.btn.danger{background:var(--red);color:#fff;border-color:var(--red)}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.tmppin{font:800 40px Archivo,sans-serif;letter-spacing:10px;text-align:center;padding:18px 0;margin:10px 0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+@media print{body.printing>*:not(#docV){display:none!important}body.printing #docV{position:static;overflow:visible}
+ body.printing #docV>*:not(.wrap),body.printing #docV .wrap>*:not(#docOrig){display:none!important}
+ body.printing #docOrig{display:block!important}body.printing .fit{box-shadow:none;height:auto!important;overflow:visible}
+ body.printing #docPaper{transform:none!important;width:100%;padding:0}@page{size:A4;margin:12mm}}
+.empty{text-align:center;color:var(--sub);padding:28px 0;font-size:15px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;font-size:12px;color:var(--sub);text-decoration:none;position:relative}
+.tabs a svg{width:22px;height:22px}.tabs a.on{color:var(--kr);font-weight:700}
+.tabs a i{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:#fff;font:700 11px/18px Archivo,sans-serif;font-style:normal}
+.login{min-height:100vh;display:grid;place-items:center;background:var(--deep);padding:20px}
+.login .card{width:min(360px,100%);padding:28px 22px}
+.login h1{font:800 26px Archivo,sans-serif;margin:0}.login p{color:var(--sub);margin:4px 0 18px;font-size:14px}
+.pin{letter-spacing:6px;font-family:Archivo,sans-serif!important;text-align:center}
+.msg{font-size:14px;color:var(--red);min-height:20px;margin:8px 0 0}
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet .in{background:var(--bg);width:min(720px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 24px}
+.sheet h3{margin:0 0 12px;font-size:19px;display:flex;justify-content:space-between;align-items:center}
+.toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;font-weight:500;z-index:60;transition:.25s;pointer-events:none;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.draft{font-size:12px;color:var(--sub);text-align:center;margin:18px 0 0}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:360px){.datebar b{font-size:15px}.today{padding:0 8px}}
+</style>
+</head>
+<body>
+
+<!-- 관리자 로그인 -->
+<div class="login" id="vLogin">
+  <form class="card" id="lf" novalidate>
+    <h1>PROJECT88</h1><p>관리자 로그인</p>
+    <label class="f"><span>관리자 비밀번호</span><input id="pw" type="password" maxlength="64" autocomplete="current-password" placeholder="관리자 비밀번호"></label>
+    <label class="chk"><input type="checkbox" id="keep" checked> 이 기기에서 30일 동안 로그인 유지</label>
+    <button class="btn ok full" style="margin-top:8px" type="submit">로그인</button>
+    <p class="msg" id="lmsg"></p>
+  </form>
+</div>
+
+<div id="vApp" hidden>
+<header>
+  <div class="top"><div class="brand">PROJECT88<small>관리자</small></div><a href="#" id="logout">로그아웃</a></div>
+  <div class="datebar"><div class="wrap">
+    <button class="ib" id="dPrev" aria-label="전날">‹</button>
+    <b id="dLabel"></b>
+    <button class="ib" id="dNext" aria-label="다음날">›</button>
+    <label class="ib" aria-label="날짜 선택"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="date" id="dPick"></label>
+    <button class="today" id="dToday" hidden>오늘로</button>
+  </div></div>
+</header>
+<main class="wrap" id="main"></main>
+</div>
+
+<nav class="tabs" id="tabs" hidden>
+  <a href="#sum" data-t="sum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>요약</a>
+  <a href="#ord" data-t="ord"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>발주</a>
+  <a href="#out" data-t="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>출고</a>
+  <a href="#cus" data-t="cus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/></svg>거래처<i id="badge" hidden></i></a>
+  <a href="#acc" data-t="acc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M15 16h2"/></svg>정산</a>
+</nav>
+<div class="docv" id="docV" hidden>
+  <div class="dtop"><button type="button" id="docClose">← 닫기</button><b id="docTitle">거래명세서</b><span style="width:56px"></span></div>
+  <div class="wrap" style="max-width:600px">
+    <div id="docCard"></div>
+    <div id="docOrig" hidden><div class="fit" id="docFit"><div class="paper" id="docPaper"></div></div></div>
+    <button class="toggle" type="button" id="docToggle">원본 양식(A4) 보기</button>
+  </div>
+  <div class="dbar"><button class="btn sub" type="button" id="docImg">이미지 저장</button><button class="btn sub" type="button" id="docPdf">PDF 저장</button><button class="btn main" type="button" id="docSend">다시 보내기</button></div>
+</div>
+<div id="sheet" class="sheet" hidden><div class="in" id="sheetIn"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<div class="busy" id="busy" hidden><div class="spin"></div></div>
+<script src="../config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+<script src="admin.js"></script>
+</body>
+</html>
