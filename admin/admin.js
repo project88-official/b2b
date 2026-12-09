@@ -92,7 +92,7 @@ function ordCard(o) {
    <div class="oh" data-tog>
      <b>${esc(o.cust.name)}</b><div class="amt">${won(o.total)}원</div>
      <small>${esc(o.time)} · ${esc(o.no)}</small><small style="text-align:right">${o.lines.length}개 품목</small>
-     <div class="tags">${ST[o.status] || ''}${o.proxy ? '<span class="tg">대리 발주</span>' : ''}${cx ? '' : failed ? '<span class="tg r">명세서 발송 실패</span>' : o.send ? '<span class="tg g">명세서 발송됨</span>' : ''}${o.note ? '<span class="tg o">요청사항</span>' : ''}${o.dedAmt ? '<span class="tg o">차감 적용</span>' : ''}${o.pendingWeight ? '<span class="tg r">중량 대기</span>' : ''}</div>
+     <div class="tags">${ST[o.status] || ''}${o.proxy ? '<span class="tg">대리 발주</span>' : ''}${cx ? '' : failed ? '<span class="tg r">명세서 발송 실패</span>' : /준비|발송 중/.test(o.send) ? '<span class="tg">명세서 보내는 중</span>' : o.send ? '<span class="tg g">명세서 발송됨</span>' : ''}${o.note ? '<span class="tg o">요청사항</span>' : ''}${o.dedAmt ? '<span class="tg o">차감 적용</span>' : ''}${o.pendingWeight ? '<span class="tg r">중량 대기</span>' : ''}</div>
    </div>
    <div class="ob" hidden>
      ${o.lines.map(l => `<div class="ln"><div>${nmHTML(l.name)}</div><span>${wLabel(l)}</span><b>${won(l.sup)}원</b></div>`).join('')}
@@ -234,6 +234,18 @@ function dedFill() {
 const dedLine = () => { const o = dedOrders[$('do').value]; return o ? o.lines[$('di').value] : null; };
 function dedAmt() { const l = dedLine(); const n = +$('dn').textContent; $('damt').textContent = l ? `−${won(l.basis === 'kg' ? floor100(l.sup * n / l.qty) : l.price * n)}원` : '0원'; $('dsave').disabled = !l; }
 
+// ── 명세서 발송은 뒤에서 (끝나면 알림 + 목록 새로고침) ──
+let proxyRid = null;
+const newRid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, '').slice(0, 40);
+async function issueBg(no, what) {
+  for (let i = 0; i < 3; i++) {
+    try { const r = await api('adminIssue', { no }, true); if (r.done) { toast(/발송/.test(r.send) ? `${no} ${what} 메일을 보냈어요` : `${no} ${what} · ${r.send}`); load(); return; } }
+    catch (e) { /* 잠시 후 다시 */ }
+    await new Promise(z => setTimeout(z, 4000));
+  }
+  toast(`${no} ${what}는 몇 분 안에 자동으로 발송돼요`);
+}
+
 // ── 이벤트 ──
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,[data-tog]'); if (!t) return; const ds = t.dataset;
@@ -241,14 +253,15 @@ document.addEventListener('click', async e => {
     if (ds.tog !== undefined) { t.nextElementSibling.hidden = !t.nextElementSibling.hidden; return; }
     if (ds.a === 'view') openStmt(ds.no);
     if (ds.a === 'resend') { const r = await api('adminResend', { no: ds.no }); toast(/발송|완료/.test(r.send) ? '거래명세서를 다시 보냈어요' : r.send); load(); }
-    if (ds.a === 'cancel') { if (!ds.sure) { ds.sure = 1; t.textContent = '취소 확정 (한 번 더 누르기)'; t.classList.add('danger'); return; } await api('adminCancel', { no: ds.no }); toast('발주를 취소하고 안내를 보냈어요'); load(); }
+    if (ds.a === 'cancel') { if (!ds.sure) { ds.sure = 1; t.textContent = '취소 확정 (한 번 더 누르기)'; t.classList.add('danger'); return; } await api('adminCancel', { no: ds.no }); toast('발주를 취소했어요 · 취소 안내를 보내는 중'); load(); issueBg(ds.no, '취소 안내'); }
     if (t.id === 'proxyBtn') proxySheet();
     if (ds.pi) { const id = ds.pi; pq[id] = Math.max(0, Math.min(99, (pq[id] || 0) + +ds.pd)); if (!pq[id]) delete pq[id]; proxyPaint(); }
     if (t.id === 'psave') {
       const items = Object.entries(pq).map(([code, qty]) => ({ code, qty }));
-      const r = await api('proxyOrder', { biz: $('pc').value, items, note: $('pnote').value });
-      closeSheet(); toast(r.merged ? '기존 발주에 더하고 수정된 명세서를 보냈어요' : '대리 발주를 접수하고 명세서를 보냈어요');
-      tab = 'ord'; location.hash = 'ord'; load(r.order ? r.order.D : sel);
+      proxyRid = proxyRid || newRid();
+      const r = await api('proxyOrder', { biz: $('pc').value, items, note: $('pnote').value, rid: proxyRid }); proxyRid = null;
+      closeSheet(); toast(r.merged ? '기존 발주에 더했어요 · 명세서를 보내는 중' : '대리 발주를 접수했어요 · 명세서를 보내는 중');
+      tab = 'ord'; location.hash = 'ord'; load(r.order ? r.order.D : sel); issueBg(r.no, '명세서');
     }
     if (ds.copy) { const txt = copyText(ds.copy); navigator.clipboard.writeText(txt).then(() => toast('복사했어요. 카톡에 붙여넣기 하세요'), () => toast('복사하지 못했어요. 브라우저 권한을 확인해 주세요')); }
     if (ds.ap) { const r = await api('approve', { biz: ds.ap }); toast('승인했어요. 승인 안내를 보냈어요'); load(); }
@@ -273,8 +286,8 @@ document.addEventListener('click', async e => {
     if (ds.wsave) {
       const [no, code] = ds.wsave.split('|'); const inp = document.querySelector(`[data-wkg="${CSS.escape(ds.wsave)}"]`); const kg = kg3(+inp.value);
       if (!(kg > 0)) { toast('실중량(kg)을 입력해 주세요'); inp.focus(); return; }
-      const r = await api('adminSetWeight', { no, code, kg });
-      toast(/발송/.test(r.send) ? `${kg}kg 확정 · 확정 명세서를 보냈어요` : `${kg}kg 확정 · ${r.send}`); load();
+      await api('adminSetWeight', { no, code, kg });
+      toast(`${kg}kg 확정 · 확정 명세서를 보내는 중`); load(); issueBg(no, '확정 명세서');
     }
     if (t.id === 'dedNew') dedSheet();
     if (ds.dd) { const l = dedLine(); if (!l) return; $('dn').textContent = Math.max(1, Math.min(l.qty, +$('dn').textContent + +ds.dd)); dedAmt(); }

@@ -12,7 +12,8 @@ const dOf = ymd => { const [y, m, d] = String(ymd).split('-').map(Number); retur
 const md = ymd => { const d = dOf(ymd); return `${d.getMonth() + 1}/${d.getDate()}(${DW[d.getDay()]})`; };
 const ymdL = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); };
-const busy = on => { $('busy').hidden = !on; };
+const busy = (on, msg) => { $('busy').hidden = !on; $('busyMsg').textContent = on && msg ? msg : ''; };
+const newRid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, '').slice(0, 40);
 
 // ───────── 로그인 정보 보관 ─────────
 const store = {
@@ -25,7 +26,7 @@ let ME = null;
 
 async function api(action, body = {}, opt = {}) {
   if (!API_URL) throw new Error('API 주소가 설정되지 않았어요');
-  if (!opt.quiet) busy(true);
+  if (!opt.quiet) busy(true, opt.msg);
   try {
     const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(Object.assign({ action, token: TOKEN }, body)) });
@@ -313,9 +314,28 @@ function syncCard() {
   paint();
 }
 function startEdit() { if (!OPEN) return; mode = 'edit'; clearQ(); OPEN.lines.forEach(l => { if (byId[l.code]) qty[l.code] = l.qty; }); paint(); syncCard(); location.hash = 'order'; window.scrollTo(0, 0); }
+let cancelRid = null;
 async function doCancel(no) {
-  try { const r = await api('cancelOrder', { no }); OPEN = null; mode = 'new'; clearQ(); lastResult = { kind: 'cancel', order: r }; location.hash = 'done'; fillDone(); }
+  cancelRid = cancelRid || newRid();
+  try { const r = await api('cancelOrder', { no, rid: cancelRid }, { msg: '취소하고 있어요' }); cancelRid = null; OPEN = null; mode = 'new'; clearQ(); lastResult = { kind: 'cancel', order: r }; location.hash = 'done'; fillDone(); sendStatementBg(r.no); }
   catch (e) { toast(e.message); }
+}
+/** 완료 화면을 먼저 보여주고, 거래명세서 PDF·메일은 뒤에서 마저 처리 (진행 상황을 완료 화면에 표시) */
+async function sendStatementBg(no) {
+  const el = $('dMail'); const wantMail = !ME || /이메일/.test(ME.channel || '이메일');
+  const show = (st, txt) => { el.className = 'mailst ' + st; el.innerHTML = `<i></i><span>${txt}</span>`; };
+  show('ing', wantMail ? '거래명세서를 메일로 보내고 있어요' : '거래명세서를 준비하고 있어요');
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await api('issueStatement', { no }, { quiet: true });
+      const t = new Date(); const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      if (/메일 발송/.test(r.send)) return show('ok', `거래명세서 메일 발송 완료 · ${hhmm}`);
+      if (/미사용/.test(r.send)) return show('ok', '거래명세서가 준비됐어요 · 아래에서 바로 볼 수 있어요');
+      if (!r.done) { await new Promise(z => setTimeout(z, 4000)); continue; }
+      return show('wait', '메일이 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
+    } catch (e) { await new Promise(z => setTimeout(z, 3000)); }
+  }
+  show('wait', '메일이 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
 }
 $('ocard').addEventListener('click', e => { const id = e.target.id;
   if (id === 'ocMod') startEdit();
@@ -331,6 +351,7 @@ function previewLines() {
   return Object.assign({}, qty);
 }
 function fillConfirm() {
+  confirmRid = null;
   if (!Object.keys(qty).length) { location.hash = 'order'; return; }
   const fin = linesOf(previewLines());
   $('cTitle').textContent = { new: '발주 내용을 확인해 주세요', add: '기존 발주에 추가할 내용을 확인해 주세요', edit: '수정할 발주 내용을 확인해 주세요' }[mode];
@@ -346,15 +367,19 @@ function fillConfirm() {
   $('cShip').textContent = ME ? (ME.ship || ME.addr) : ''; $('cRecv').textContent = ME ? `${ME.mgr || ''} · ${ME.tel || ''}` : ''; $('cChan').textContent = ME ? ME.channel : '';
   $('cOk').textContent = { new: '발주 확정', add: '추가 확정', edit: '수정 확정' }[mode];
 }
+let confirmRid = null;
 $('cOk').addEventListener('click', async () => {
   const items = Object.entries(qty).filter(([, n]) => n > 0).map(([code, n]) => ({ code, qty: n }));
+  confirmRid = confirmRid || newRid();   // 응답이 끊겨 다시 눌러도 같은 요청으로 처리돼요 (중복 발주 없음)
   try {
     if (mode === 'edit') {
-      const r = await api('editOrder', { no: OPEN.no, items }); lastResult = { kind: 'edit', order: r };
+      const r = await api('editOrder', { no: OPEN.no, items, rid: confirmRid }, { msg: '수정하고 있어요' }); lastResult = { kind: 'edit', order: r };
     } else {
-      const r = await api('placeOrder', { items, note: $('cNote').value }); lastResult = { kind: r.merged ? 'add' : 'new', order: r.order };
+      const r = await api('placeOrder', { items, note: $('cNote').value, rid: confirmRid }, { msg: '발주를 접수하고 있어요' }); lastResult = { kind: r.merged ? 'add' : 'new', order: r.order };
     }
+    confirmRid = null;
     clearQ(); $('cNote').value = ''; mode = 'add'; OPEN = lastResult.order; location.hash = 'done'; fillDone();
+    sendStatementBg(lastResult.order.no);
   } catch (e) { toast(e.message); }
 });
 function fillDone() {
@@ -362,7 +387,7 @@ function fillDone() {
   const o = lastResult.order; const c = lastResult.kind === 'cancel';
   $('dTitle').textContent = c ? '발주가 취소되었습니다' : { new: '발주가 완료되었습니다', add: '기존 발주에 추가되었습니다', edit: '발주가 수정되었습니다' }[lastResult.kind];
   const ch = ME && ME.channel ? ME.channel.replace('+', '과 ') : '이메일';
-  $('dLead').innerHTML = c ? `취소 안내를 <b>${esc(ch)}</b>로 보냈어요.` : `${lastResult.kind === 'new' ? '' : '수정된 '}거래명세서를 <b>${esc(ch)}</b>로 보냈어요.`;
+  $('dLead').innerHTML = c ? `취소 안내를 <b>${esc(ch)}</b>로 보내드려요.` : `${lastResult.kind === 'new' ? '' : '수정된 '}거래명세서를 <b>${esc(ch)}</b>로 보내드려요.`;
   const cats = [...new Set((o.lines || []).map(l => shipKey(l.cat)))];
   const sc = o.schedule || SH;
   const rows = [['주문번호', o.no], ['발주일', md(o.D)], ...cats.map(k => [k, k === '수산' ? `${md(sc.ship)} 발송, ${md(sc.arr)} 도착` : `${md(sc.fruit)} 오전 6시 이전 도착`]), ['품목', (o.count || 0) + '개'], ['합계', won(o.total) + '원'], ['상태', c ? '취소' : '접수']];
