@@ -13,6 +13,10 @@ const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('s
 const busy = on => { $('busy').hidden = !on; };
 const orgTag = o => o ? `<span class="org ${o === '국내산' ? 'kr' : 'im'}">${esc(o)}</span>` : '';
 const splitNm = n => { const i = String(n).lastIndexOf(' / '); return i < 0 ? [n, ''] : [n.slice(0, i), n.slice(i + 3)]; };
+const kg3 = x => Math.round(x * 1000) / 1000;
+const floor100 = x => Math.floor(Math.round(x) / 100) * 100;
+const estSup = (p, n) => p.basis === 'kg' ? floor100(p.price * kg3((p.std || 0) * n)) : p.price * n;
+const wLabel = l => l.basis !== 'kg' ? `${l.qty}박스` : l.wstate === '확정' ? `${l.qty}${esc(l.spec || '개')} · ${kg3(l.weight)}kg` : `${l.qty}${esc(l.spec || '개')} · 중량 대기`;
 const nmHTML = n => { const [a, o] = splitNm(n); return orgTag(o) + esc(a); };
 
 // ── 로그인 정보 ──
@@ -75,6 +79,7 @@ function renderSum() {
     <a class="stat ${pend ? 'hot' : ''}" href="#cus"><small>등록 승인 대기</small><b>${pend}건</b><i>날짜 무관 전체</i></a>
     <a class="stat" href="#out"><small>과일 출고</small><b>${boxes('과일')}박스</b><i>${md(s.fruit)} 오전 6시 이전 도착</i></a>
     <a class="stat" href="#out"><small>수산 출고</small><b>${boxes('수산')}박스</b><i>${md(s.ship)} 택배 발송</i></a>
+    ${DATA.pendingWeights.length ? `<a class="stat wide hot" href="#out" data-wgo="${esc(DATA.pendingWeights[0].D)}"><small>중량 입력 대기 (kg 정산)</small><b>${DATA.pendingWeights.reduce((a, x) => a + x.n, 0)}건</b><i>${DATA.pendingWeights.map(x => `${md(x.D)} ${esc(x.name)}`).slice(0, 3).join(' · ')}</i></a>` : ''}
     <a class="stat wide ${fail ? 'hot' : ''}" href="#ord"><small>명세서 발송 실패</small><b>${fail}건</b><i>${fail ? '발주 탭에서 다시 보낼 수 있어요' : '모두 정상 발송됐어요'}</i></a>
   </div>`;
 }
@@ -87,10 +92,10 @@ function ordCard(o) {
    <div class="oh" data-tog>
      <b>${esc(o.cust.name)}</b><div class="amt">${won(o.total)}원</div>
      <small>${esc(o.time)} · ${esc(o.no)}</small><small style="text-align:right">${o.lines.length}개 품목</small>
-     <div class="tags">${ST[o.status] || ''}${o.proxy ? '<span class="tg">대리 발주</span>' : ''}${cx ? '' : failed ? '<span class="tg r">명세서 발송 실패</span>' : o.send ? '<span class="tg g">명세서 발송됨</span>' : ''}${o.note ? '<span class="tg o">요청사항</span>' : ''}${o.dedAmt ? '<span class="tg o">차감 적용</span>' : ''}</div>
+     <div class="tags">${ST[o.status] || ''}${o.proxy ? '<span class="tg">대리 발주</span>' : ''}${cx ? '' : failed ? '<span class="tg r">명세서 발송 실패</span>' : o.send ? '<span class="tg g">명세서 발송됨</span>' : ''}${o.note ? '<span class="tg o">요청사항</span>' : ''}${o.dedAmt ? '<span class="tg o">차감 적용</span>' : ''}${o.pendingWeight ? '<span class="tg r">중량 대기</span>' : ''}</div>
    </div>
    <div class="ob" hidden>
-     ${o.lines.map(l => `<div class="ln"><div>${nmHTML(l.name)}</div><span>${l.qty}박스</span><b>${won(l.sup)}원</b></div>`).join('')}
+     ${o.lines.map(l => `<div class="ln"><div>${nmHTML(l.name)}</div><span>${wLabel(l)}</span><b>${won(l.sup)}원</b></div>`).join('')}
      ${o.deds.map(d => `<div class="ln"><div>${esc(d.note)}</div><span></span><b style="color:var(--acc)">−${won(d.amt)}원</b></div>`).join('')}
      ${o.note ? `<div class="note">요청사항 · ${esc(o.note)}</div>` : ''}
      ${o.send ? `<div class="note" style="background:transparent;padding:4px 0;color:var(--sub)">발송 · ${esc(o.send)}</div>` : ''}
@@ -123,7 +128,16 @@ function renderOut() {
   <div class="card"><div class="sec">A. 출고 집계 · 과일<button class="btn sub" data-copy="aggF">텍스트 복사</button></div>${aggHTML(aggOf('과일'))}
     <div class="sec">A. 출고 집계 · 수산<button class="btn sub" data-copy="aggS">텍스트 복사</button></div>${aggHTML(aggOf('수산'))}</div>
   <div class="card"><div class="sec">B. 과일 배송 리스트<button class="btn sub" data-copy="dF">텍스트 복사</button></div>${dHTML('과일')}</div>
-  <div class="card"><div class="sec">B. 수산 택배 리스트<button class="btn sub" data-copy="dS">텍스트 복사</button></div>${dHTML('수산')}</div>`;
+  <div class="card"><div class="sec">B. 수산 택배 리스트<button class="btn sub" data-copy="dS">텍스트 복사</button></div>${dHTML('수산')}</div>
+  ${weightHTML()}`;
+}
+function weightHTML() {
+  const L = []; live().forEach(o => o.lines.filter(l => l.basis === 'kg').forEach(l => L.push({ o, l })));
+  if (!L.length) return '';
+  return `<div class="card"><div class="sec">C. 중량 입력 · kg 정산<span style="font-size:12px;color:var(--sub);font-weight:400">저장하면 확정 명세서가 자동 발송돼요</span></div>
+  ${L.map(({ o, l }) => `<div class="wi"><div><b>${esc(o.cust.name)}</b> · ${nmHTML(l.name)}<br><small>${l.qty}${esc(l.spec || '개')} · 예상 ${kg3((l.std || 0) * l.qty)}kg · ${won(l.price)}원/kg${l.wstate === '확정' ? ` · <b class="ok">확정 ${kg3(l.weight)}kg</b>` : ''}</small></div>
+    <div class="wrow"><input type="number" inputmode="decimal" step="0.001" min="0" placeholder="실중량 kg" value="${l.wstate === '확정' ? kg3(l.weight) : ''}" data-wkg="${esc(o.no)}|${esc(l.code)}"><span class="wamt" data-wamt="${esc(o.no)}|${esc(l.code)}" data-price="${l.price}"></span>
+    <button class="btn ${l.wstate === '확정' ? 'sub' : 'main'}" data-wsave="${esc(o.no)}|${esc(l.code)}">${l.wstate === '확정' ? '다시 저장' : '저장'}</button></div></div>`).join('')}</div>`;
 }
 function copyText(kind) {
   const s = DATA.schedule; const k = kind.endsWith('F') ? '과일' : '수산';
@@ -182,7 +196,7 @@ function proxySheet() {
   openSheet(`<h3>대리 발주 입력<button class="btn sub" data-close>닫기</button></h3>
   <label class="f"><span>거래처</span><select id="pc">${DATA.customers.map(c => `<option value="${esc(c.biz)}">${esc(c.name)} · ${esc(c.biz)}</option>`).join('')}</select></label>
   <label class="f"><span>품목 검색</span><input id="pqs" type="search" placeholder="예: 오렌지, 새우"></label>
-  <div id="plist">${DATA.products.map(p => `<div class="pi" data-t="${esc(PNM(p) + ' ' + p.origin)}"><div>${orgTag(p.origin)}${esc(PNM(p))}<br><small>${esc(p.spec)} · ${won(p.price)}원${p.tax === '과세' ? ' + VAT' : ''}</small></div>
+  <div id="plist">${DATA.products.map(p => `<div class="pi" data-t="${esc(PNM(p) + ' ' + p.origin)}"><div>${orgTag(p.origin)}${esc(PNM(p))}<br><small>${p.basis === 'kg' ? `${won(p.price)}원/kg · 1${esc(p.spec || '개')} 예상 ${p.std || '-'}kg` : `${esc(p.spec)} · ${won(p.price)}원${p.tax === '과세' ? ' + VAT' : ''}`}</small></div>
     <div class="st"><button data-pd="-1" data-pi="${esc(p.code)}">−</button><output data-po="${esc(p.code)}">0</output><button data-pd="1" data-pi="${esc(p.code)}">+</button></div></div>`).join('')}</div>
   <label class="f" style="margin-top:12px"><span>요청사항 <small style="color:var(--sub)">선택</small></span><input id="pnote" maxlength="300" placeholder="전화·카톡으로 받은 메모"></label>
   <button class="btn main full" id="psave" disabled>발주 확정 · 0원</button>
@@ -190,7 +204,7 @@ function proxySheet() {
 }
 function proxyPaint() {
   const P = Object.fromEntries(DATA.products.map(p => [p.code, p]));
-  const t = Object.entries(pq).reduce((a, [id, n]) => { const p = P[id]; const s = p.price * n; return a + s + (p.tax === '과세' ? Math.round(s * 0.1) : 0); }, 0);
+  const t = Object.entries(pq).reduce((a, [id, n]) => { const p = P[id]; const s = estSup(p, n); return a + s + (p.tax === '과세' ? Math.round(s * 0.1) : 0); }, 0);
   document.querySelectorAll('[data-po]').forEach(o => o.textContent = pq[o.dataset.po] || 0);
   $('psave').disabled = !t; $('psave').textContent = `발주 확정 · ${won(t)}원`;
 }
@@ -218,7 +232,7 @@ function dedFill() {
   $('dn').textContent = 1; dedAmt();
 }
 const dedLine = () => { const o = dedOrders[$('do').value]; return o ? o.lines[$('di').value] : null; };
-function dedAmt() { const l = dedLine(); $('damt').textContent = l ? `−${won(l.price * +$('dn').textContent)}원` : '0원'; $('dsave').disabled = !l; }
+function dedAmt() { const l = dedLine(); const n = +$('dn').textContent; $('damt').textContent = l ? `−${won(l.basis === 'kg' ? floor100(l.sup * n / l.qty) : l.price * n)}원` : '0원'; $('dsave').disabled = !l; }
 
 // ── 이벤트 ──
 document.addEventListener('click', async e => {
@@ -256,6 +270,12 @@ document.addEventListener('click', async e => {
       const r = await api('adminSendAllLedgers', { ym: DATA.month.ym }); const ok = r.results.filter(x => x.sent).length;
       toast(`거래원장 ${ok}곳 발송 · ${r.results.length - ok}곳 제외`); renderAll();
     }
+    if (ds.wsave) {
+      const [no, code] = ds.wsave.split('|'); const inp = document.querySelector(`[data-wkg="${CSS.escape(ds.wsave)}"]`); const kg = kg3(+inp.value);
+      if (!(kg > 0)) { toast('실중량(kg)을 입력해 주세요'); inp.focus(); return; }
+      const r = await api('adminSetWeight', { no, code, kg });
+      toast(/발송/.test(r.send) ? `${kg}kg 확정 · 확정 명세서를 보냈어요` : `${kg}kg 확정 · ${r.send}`); load();
+    }
     if (t.id === 'dedNew') dedSheet();
     if (ds.dd) { const l = dedLine(); if (!l) return; $('dn').textContent = Math.max(1, Math.min(l.qty, +$('dn').textContent + +ds.dd)); dedAmt(); }
     if (t.id === 'dsave') {
@@ -266,8 +286,10 @@ document.addEventListener('click', async e => {
     if (ds.dedx) { if (!ds.sure) { ds.sure = 1; t.textContent = '취소 확정'; t.classList.add('danger'); return; } await api('cancelDeduction', { id: ds.dedx }); toast('차감을 취소했어요'); load(); }
   } catch (err) { toast(err.message); }
 });
+document.addEventListener('click', e => { const a = e.target.closest('[data-wgo]'); if (a && a.dataset.wgo !== sel) { tab = 'out'; load(a.dataset.wgo); } });
 document.addEventListener('input', e => {
   if (e.target.id === 'cq') { cq = e.target.value.trim(); const pos = e.target.selectionStart; $('main').innerHTML = renderCus(); const n = $('cq'); n.focus(); n.setSelectionRange(pos, pos); }
+  if (e.target.dataset.wkg) { const k = e.target.dataset.wkg; const sp = document.querySelector(`[data-wamt="${CSS.escape(k)}"]`); const v = kg3(+e.target.value); sp.textContent = v > 0 ? won(floor100(+sp.dataset.price * v)) + '원' : ''; }
   if (e.target.id === 'pqs') { const k = e.target.value.trim(); document.querySelectorAll('#plist .pi').forEach(r => r.hidden = !!k && !r.dataset.t.includes(k)); }
 });
 document.addEventListener('change', e => {
@@ -290,7 +312,7 @@ function headTable(S, C) {
 const TH = '<tr><th style="width:34px">순번</th><th style="width:78px">날짜</th><th>품명</th><th style="width:80px">규격</th><th style="width:38px">수량</th><th style="width:62px">단가</th><th style="width:70px">공급가</th><th style="width:48px">부가세</th><th style="width:74px">합계액</th></tr>';
 const trOf = (r, i, D) => `<tr class="${r.minus ? 'mi' : ''}"><td>${i}</td><td>${esc(D)}</td><td>${esc(r.name)}</td><td>${esc(r.spec)}</td><td>${r.qty === '' ? '' : esc(r.qty)}</td><td class="r">${r.price ? won(r.price) : ''}</td><td class="r">${won(r.sup)}</td><td class="r">${r.vat ? won(r.vat) : ''}</td><td class="r">${won(r.total)}</td></tr>`;
 const lnHTML = r => r.minus ? `<div class="dln minus"><b>${esc(r.name)}</b><em>−${won(-r.total)}원</em><span>차감</span></div>`
-  : `<div class="dln"><b>${nmHTML(r.name)}</b><em>${won(r.sup)}원</em><span>${esc(r.spec)} · ${won(r.price)}원 × ${esc(r.qty)}박스</span></div>`;
+  : `<div class="dln"><b>${nmHTML(r.name)}</b><em>${won(r.sup)}원</em><span>${r.kg ? `${esc(r.spec)} · ${won(r.price)}원/kg × ${esc(r.qty)}kg` : `${esc(r.spec)} · ${won(r.price)}원 × ${esc(r.qty)}박스`}</span></div>`;
 const bankCard = S => `<div class="card"><div class="dsec">입금 계좌</div>${esc(S.은행)} ${esc(S.계좌번호)}<br><span style="font-size:13px;color:var(--sub)">예금주 ${esc(S.예금주)}</span></div>`;
 const custCard = C => `<div class="card"><div class="dsec">공급받는자</div><dl class="dkv"><dt>상호</dt><dd><b>${esc(C.store || C.name)}</b></dd><dt>사업자번호</dt><dd>${esc(C.biz)}</dd><dt>대표자</dt><dd>${esc(C.ceo)}</dd><dt>주소</dt><dd>${esc(C.addr)}</dd></dl></div>`;
 async function openStmt(no) {
