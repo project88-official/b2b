@@ -317,25 +317,25 @@ function startEdit() { if (!OPEN) return; mode = 'edit'; clearQ(); OPEN.lines.fo
 let cancelRid = null;
 async function doCancel(no) {
   cancelRid = cancelRid || newRid();
-  try { const r = await api('cancelOrder', { no, rid: cancelRid }, { msg: '취소하고 있어요' }); cancelRid = null; OPEN = null; mode = 'new'; clearQ(); lastResult = { kind: 'cancel', order: r }; location.hash = 'done'; fillDone(); sendStatementBg(r.no); }
+  try { const r = await api('cancelOrder', { no, rid: cancelRid }, { msg: '취소하고 있어요' }); cancelRid = null; OPEN = null; mode = 'new'; clearQ(); lastResult = { kind: 'cancel', order: r }; location.hash = 'done'; fillDone(); sendStatementBg(r.no, true); }
   catch (e) { toast(e.message); }
 }
 /** 완료 화면을 먼저 보여주고, 거래명세서 PDF·메일은 뒤에서 마저 처리 (진행 상황을 완료 화면에 표시) */
-async function sendStatementBg(no) {
-  const el = $('dMail'); const wantMail = !ME || /이메일/.test(ME.channel || '이메일');
+async function sendStatementBg(no, cancel) {
+  const el = $('dMail'); const wantMail = !ME || /이메일/.test(ME.channel || '이메일'); const doc = cancel ? '취소 안내' : '거래명세서';
   const show = (st, txt) => { el.className = 'mailst ' + st; el.innerHTML = `<i></i><span>${txt}</span>`; };
-  show('ing', wantMail ? '거래명세서를 메일로 보내고 있어요' : '거래명세서를 준비하고 있어요');
+  show('ing', wantMail ? `${doc}를 메일로 보내고 있어요` : `${doc}를 준비하고 있어요`);
   for (let i = 0; i < 2; i++) {
     try {
       const r = await api('issueStatement', { no }, { quiet: true });
       const t = new Date(); const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-      if (/메일 발송/.test(r.send)) return show('ok', `거래명세서 메일 발송 완료 · ${hhmm}`);
-      if (/미사용/.test(r.send)) return show('ok', '거래명세서가 준비됐어요 · 아래에서 바로 볼 수 있어요');
+      if (/메일 발송/.test(r.send)) return show('ok', `${doc} 메일 발송 완료 · ${hhmm}`);
+      if (/미사용/.test(r.send)) return show('ok', cancel ? '취소가 반영됐어요' : '거래명세서가 준비됐어요 · 아래에서 바로 볼 수 있어요');
       if (!r.done) { await new Promise(z => setTimeout(z, 4000)); continue; }
-      return show('wait', '메일이 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
+      return show('wait', cancel ? '취소 안내 메일이 몇 분 안에 도착해요' : '메일이 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
     } catch (e) { await new Promise(z => setTimeout(z, 3000)); }
   }
-  show('wait', '메일이 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
+  show('wait', cancel ? '취소 안내 메일이 몇 분 안에 도착해요' : '메일이 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
 }
 $('ocard').addEventListener('click', e => { const id = e.target.id;
   if (id === 'ocMod') startEdit();
@@ -390,7 +390,7 @@ function fillDone() {
   $('dLead').innerHTML = c ? `취소 안내를 <b>${esc(ch)}</b>로 보내드려요.` : `${lastResult.kind === 'new' ? '' : '수정된 '}거래명세서를 <b>${esc(ch)}</b>로 보내드려요.`;
   const cats = [...new Set((o.lines || []).map(l => shipKey(l.cat)))];
   const sc = o.schedule || SH;
-  const rows = [['주문번호', o.no], ['발주일', md(o.D)], ...cats.map(k => [k, k === '수산' ? `${md(sc.ship)} 발송, ${md(sc.arr)} 도착` : `${md(sc.fruit)} 오전 6시 이전 도착`]), ['품목', (o.count || 0) + '개'], ['합계', won(o.total) + '원'], ['상태', c ? '취소' : '접수']];
+  const rows = [['주문번호', o.no], ['발주일', md(o.D)], ...(c ? [] : cats).map(k => [k, k === '수산' ? `${md(sc.ship)} 발송, ${md(sc.arr)} 도착` : `${md(sc.fruit)} 오전 6시 이전 도착`]), ['품목', (o.count || 0) + '개'], ['합계', won(o.total) + '원'], ['상태', c ? '취소' : '접수']];
   $('dSum').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   $('dLimit').textContent = `${md(o.D)} ${SUP.발주마감시간 || '21:00'} 마감 전까지 수정·취소할 수 있어요`;
   $('dEdit').hidden = c || !o.editable; $('dDoc').hidden = c; $('dAsk').hidden = true; $('dDocMsg').textContent = '';
