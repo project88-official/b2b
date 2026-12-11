@@ -1,3 +1,5 @@
+// frame: 다른 사이트 안에 관리자 화면이 끼워져 열리는 것 차단
+if (window.top !== window.self) { try { window.top.location = window.location.href; } catch (_) { document.documentElement.innerHTML = ''; } }
 {
 const CFG = window.P88 || {};
 const API_URL = CFG.API_URL;
