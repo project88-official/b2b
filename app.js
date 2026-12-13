@@ -170,12 +170,23 @@ function showPending(title, o) {
 // ───────── 등록 신청 · 보완 ─────────
 let bizChecked = false, fixMode = false, fixData = null, fixReason = '';
 const files = { biz: null, bank: null };
-$('rBiz').addEventListener('input', () => { bizChecked = false; $('rBiz').className = ''; $('rBizMsg').className = 'hint'; $('rBizMsg').textContent = '숫자 10자리를 입력하고 확인을 눌러주세요'; rCheck(); });
-$('rBizBtn').addEventListener('click', () => {
-  const ok = bizOk($('rBiz').value); bizChecked = ok;
-  $('rBiz').className = ok ? 'ok' : 'bad'; $('rBizMsg').className = 'hint ' + (ok ? 'okm' : 'badm');
-  $('rBizMsg').textContent = ok ? '번호 형식이 확인되었어요. 신청 후 사업자 상태를 함께 확인해요' : '유효하지 않은 사업자등록번호예요. 다시 확인해 주세요';
-  rCheck();
+const TAX0 = '신청 후 국세청 정보로 확인해요';
+$('rBiz').addEventListener('input', () => { bizChecked = false; $('rBiz').className = ''; $('rBizMsg').className = 'hint'; $('rBizMsg').textContent = '숫자 10자리를 입력하고 확인을 눌러주세요'; $('rTax').textContent = TAX0; rCheck(); });
+function bizResult(ok, msg) {
+  bizChecked = ok; $('rBiz').className = ok ? 'ok' : 'bad'; $('rBizMsg').className = 'hint ' + (ok ? 'okm' : 'badm'); $('rBizMsg').textContent = msg; rCheck();
+}
+// [확인]: 형식 → 국세청 상태까지 바로 확인. 조회가 안 될 때는 형식만 통과시키고, 신청 때 서버가 다시 확인해요
+$('rBizBtn').addEventListener('click', async () => {
+  const v = $('rBiz').value;
+  if (!bizOk(v)) return bizResult(false, '유효하지 않은 사업자등록번호예요. 다시 확인해 주세요');
+  const btn = $('rBizBtn'); btn.disabled = true; $('rBizMsg').className = 'hint'; $('rBizMsg').textContent = '국세청에서 사업자 상태를 확인하고 있어요…';
+  let r = null;
+  try { r = await api('checkBiz', { biz: v }, { quiet: true }); } catch (_) { r = null; }
+  btn.disabled = false;
+  if ($('rBiz').value !== v) return;   // 확인 중에 번호를 고쳤으면 결과 무시
+  if (!r || !r.checked) return bizResult(true, '번호 형식이 확인되었어요. 신청 후 사업자 상태를 함께 확인해요');
+  if (r.ok) { $('rTax').textContent = r.taxType || '확인됨'; return bizResult(true, `정상 사업자예요 (${r.status}${r.taxType ? ' · ' + r.taxType : ''})`); }
+  bizResult(false, r.status === '미등록' ? '국세청에 등록되지 않은 번호예요. 다시 확인해 주세요' : `${r.status}로 조회되는 번호예요. 정상 사업자만 등록할 수 있어요`);
 });
 $('rSame').addEventListener('change', e => { if (e.target.checked) $('rShip').value = $('rAddr').value; $('rShip').readOnly = e.target.checked; rCheck(); });
 $('rAddr').addEventListener('input', () => { if ($('rSame').checked) $('rShip').value = $('rAddr').value; });
