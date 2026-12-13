@@ -64,11 +64,14 @@ function route() { const h = location.hash.slice(1); if (VIEW[h]) { tab = h; if 
 window.addEventListener('hashchange', route);
 const live = () => DATA.orders.filter(o => o.status !== '취소');
 const shipKey = cat => cat === '수산' ? '수산' : '과일';
+// 출고 대상: 과일은 같은 날 도착, 수산은 같은 날 발송되는 주문 전부 (주말 발주분 포함)
+const outList = k => (DATA.out || []).filter(o => k === '수산' ? o.outS : o.outF);
+const odTag = o => o.D !== sel ? ` <small style="color:var(--sub)">(${md(o.D)} 발주)</small>` : '';
 
 // ── ① 요약 ──
 function renderSum() {
   const O = DATA.orders, V = live(), s = DATA.schedule;
-  const boxes = k => V.reduce((a, o) => a + o.lines.filter(l => shipKey(l.cat) === k).reduce((x, l) => x + l.qty, 0), 0);
+  const boxes = k => outList(k).reduce((a, o) => a + o.lines.filter(l => shipKey(l.cat) === k).reduce((x, l) => x + l.qty, 0), 0);
   const isT = sel === DATA.today; const [ch, cm] = DATA.cutoff.split(':').map(Number);
   let cut;
   if (isT) { const n = new Date(); const left = ch * 60 + cm - (n.getHours() * 60 + n.getMinutes()); cut = left > 0 ? `<b>${Math.floor(left / 60)}시간 ${left % 60}분</b><i>${DATA.cutoff} 마감까지</i>` : `<b>마감</b><i>이후 발주는 내일 발주로 접수 중</i>`; }
@@ -116,34 +119,34 @@ function renderOrd() {
 // ── ③ 출고 ──
 function aggOf(k) {
   const m = {};
-  live().forEach(o => o.lines.filter(l => shipKey(l.cat) === k).forEach(l => { const a = m[l.code] || (m[l.code] = { name: l.name, spec: l.spec, n: 0, c: new Set() }); a.n += l.qty; a.c.add(o.cust.name); }));
+  outList(k).forEach(o => o.lines.filter(l => shipKey(l.cat) === k).forEach(l => { const a = m[l.code] || (m[l.code] = { name: l.name, spec: l.spec, n: 0, c: new Set() }); a.n += l.qty; a.c.add(o.cust.name); }));
   return Object.entries(m).sort((a, b) => a[0] < b[0] ? -1 : 1).map(x => x[1]);
 }
-const dlist = k => live().filter(o => o.lines.some(l => shipKey(l.cat) === k));
+const dlist = k => outList(k);
 function renderOut() {
   const s = DATA.schedule;
   const aggHTML = A => A.length ? A.map(a => `<div class="ag"><b>${nmHTML(a.name)}</b><div class="n">${a.n}박스</div><small>${esc(a.spec)} · ${a.c.size}곳</small></div>`).join('') : '<p class="empty">출고할 품목이 없어요</p>';
-  const dHTML = k => { const L = dlist(k); return L.length ? L.map((o, i) => `<div class="dl"><div class="no">${i + 1}</div><b>${esc(o.cust.name)}</b><span>${esc(o.cust.addr)} · ${esc(o.cust.tel)}</span>
+  const dHTML = k => { const L = dlist(k); return L.length ? L.map((o, i) => `<div class="dl"><div class="no">${i + 1}</div><b>${esc(o.cust.name)}${odTag(o)}</b><span>${esc(o.cust.addr)} · ${esc(o.cust.tel)}</span>
      <span>${o.lines.filter(l => shipKey(l.cat) === k).map(l => `${esc(splitNm(l.name)[0])} ${l.qty}`).join(' · ')}</span>${(o.cust.access || o.note) ? `<em>${[o.cust.access, o.note ? '요청 · ' + o.note : ''].filter(Boolean).map(esc).join('<br>')}</em>` : '<span></span>'}</div>`).join('') : '<p class="empty">배송할 거래처가 없어요</p>'; };
-  return `<h2>${md(sel)} 발주분 출고</h2>
+  return `<h2>출고<span>${md(sel)} 발주 기준 · 주말 발주분 함께 표시</span></h2>
   <div class="card" style="background:var(--pale);border-color:transparent;font-size:15px">과일 <b class="ok">${md(s.fruit)} 오전 6시 이전 도착</b><br>수산 <b class="ok">${md(s.ship)} 발송, ${md(s.arr)} 도착</b></div>
-  <div class="card"><div class="sec">A. 출고 집계 · 과일<button class="btn sub" data-copy="aggF">텍스트 복사</button></div>${aggHTML(aggOf('과일'))}
-    <div class="sec">A. 출고 집계 · 수산<button class="btn sub" data-copy="aggS">텍스트 복사</button></div>${aggHTML(aggOf('수산'))}</div>
+  <div class="card"><div class="sec">A. 출고 집계 · 과일 ${md(s.fruit)} 도착분<button class="btn sub" data-copy="aggF">텍스트 복사</button></div>${aggHTML(aggOf('과일'))}
+    <div class="sec">A. 출고 집계 · 수산 ${md(s.ship)} 발송분<button class="btn sub" data-copy="aggS">텍스트 복사</button></div>${aggHTML(aggOf('수산'))}</div>
   <div class="card"><div class="sec">B. 과일 배송 리스트<button class="btn sub" data-copy="dF">텍스트 복사</button></div>${dHTML('과일')}</div>
   <div class="card"><div class="sec">B. 수산 택배 리스트<button class="btn sub" data-copy="dS">텍스트 복사</button></div>${dHTML('수산')}</div>
   ${weightHTML()}`;
 }
 function weightHTML() {
-  const L = []; live().forEach(o => o.lines.filter(l => l.basis === 'kg').forEach(l => L.push({ o, l })));
+  const L = []; (DATA.out || []).forEach(o => o.lines.filter(l => l.basis === 'kg' && (shipKey(l.cat) === '수산' ? o.outS : o.outF)).forEach(l => L.push({ o, l })));
   if (!L.length) return '';
-  return `<div class="card"><div class="sec">C. 중량 입력 · kg 정산<span style="font-size:12px;color:var(--sub);font-weight:400">저장하면 확정 명세서가 자동 발송돼요</span></div>
-  ${L.map(({ o, l }) => `<div class="wi"><div><b>${esc(o.cust.name)}</b> · ${nmHTML(l.name)}<br><small>${l.qty}${esc(l.spec || '개')} · 예상 ${kg3((l.std || 0) * l.qty)}kg · ${won(l.price)}원/kg${l.wstate === '확정' ? ` · <b class="ok">확정 ${kg3(l.weight)}kg</b>` : ''}</small></div>
+  return `<div class="card"><div class="sec">C. 중량 입력 · kg 정산<span style="font-size:12px;color:var(--sub);font-weight:400">주문의 kg 품목을 모두 저장하면 확정 명세서가 자동 발송돼요</span></div>
+  ${L.map(({ o, l }) => `<div class="wi"><div><b>${esc(o.cust.name)}</b>${odTag(o)} · ${nmHTML(l.name)}<br><small>${l.qty}${esc(l.spec || '개')} · 예상 ${kg3((l.std || 0) * l.qty)}kg · ${won(l.price)}원/kg${l.wstate === '확정' ? ` · <b class="ok">확정 ${kg3(l.weight)}kg</b>` : ''}</small></div>
     <div class="wrow"><input type="number" inputmode="decimal" step="0.001" min="0" placeholder="실중량 kg" value="${l.wstate === '확정' ? kg3(l.weight) : ''}" data-wkg="${esc(o.no)}|${esc(l.code)}"><span class="wamt" data-wamt="${esc(o.no)}|${esc(l.code)}" data-price="${l.price}"></span>
     <button class="btn ${l.wstate === '확정' ? 'sub' : 'main'}" data-wsave="${esc(o.no)}|${esc(l.code)}">${l.wstate === '확정' ? '다시 저장' : '저장'}</button></div></div>`).join('')}</div>`;
 }
 function copyText(kind) {
   const s = DATA.schedule; const k = kind.endsWith('F') ? '과일' : '수산';
-  if (kind.startsWith('agg')) return `[${md(sel)} 발주분 ${k} 출고 집계]\n` + aggOf(k).map(a => `- ${a.name} ${a.n}박스`).join('\n');
+  if (kind.startsWith('agg')) return `[${k} ${k === '과일' ? md(s.fruit) + ' 도착분' : md(s.ship) + ' 발송분'} 출고 집계]\n` + aggOf(k).map(a => `- ${a.name} ${a.n}박스`).join('\n');
   return `[${k === '과일' ? md(s.fruit) + ' 오전 6시 이전 배송' : md(s.ship) + ' 택배 발송'}]\n` + dlist(k).map((o, i) => `${i + 1}. ${o.cust.name}\n   ${o.cust.addr} / ${o.cust.tel}\n   ${o.lines.filter(l => shipKey(l.cat) === k).map(l => splitNm(l.name)[0] + ' ' + l.qty).join(', ')}${o.cust.access ? '\n   출입: ' + o.cust.access : ''}${o.note ? '\n   요청: ' + o.note : ''}`).join('\n');
 }
 
@@ -180,7 +183,8 @@ function renderAcc() {
   const tot = M.rows.reduce((a, r) => a + r.amt, 0), n = M.rows.reduce((a, r) => a + r.n, 0);
   return `<h2>${m}월 정산<span>${md(sel)} 기준</span></h2>
   <div class="grid2"><div class="stat"><small>${m}월 발주</small><b>${n}건</b></div><div class="stat"><small>${m}월 합계</small><b>${won(tot)}원</b></div></div>
-  <div class="card" style="margin-top:12px"><div class="sec" style="margin-top:0">거래처별 합계<button class="btn main" id="ledAll" ${M.rows.length ? '' : 'disabled'}>${m}월 원장 일괄 발송</button></div>
+  <div class="card" style="margin-top:12px"><div class="sec" style="margin-top:0">거래처별 합계<button class="btn main" id="ledAll" ${M.rows.length && M.ym < DATA.today.slice(0, 7) ? '' : 'disabled'}>${m}월 원장 일괄 발송</button></div>
+  ${M.ym >= DATA.today.slice(0, 7) ? `<p class="hint" style="margin:0 0 8px;color:var(--sub);font-size:12px">일괄 발송은 달이 끝난 뒤에 할 수 있어요. 지난달 원장은 위 날짜를 지난달로 옮겨 보내세요</p>` : ''}
   ${M.rows.length ? `<table class="tbl"><tbody>${M.rows.map(r => `<tr><td><b>${esc(r.name)}</b><br><small style="color:var(--sub)">${r.n}건 · ${won(r.amt)}원</small></td><td class="n"><button class="btn sub" data-lv="${esc(r.biz)}">보기</button> <button class="btn sub" data-led="${esc(r.biz)}" data-ln="${esc(r.name)}">발송</button></td></tr>`).join('')}</tbody></table>` : '<p class="empty">이 달의 거래가 없어요</p>'}</div>
   <h2>차감 대기<span>다음 발주에 자동 적용</span><button class="btn main r" id="dedNew">+ 차감 등록</button></h2>
   <div class="card">${DATA.deductions.length ? DATA.deductions.map(d => `<div class="cust"><b>${esc(d.name)}</b><button class="btn sub" data-dedx="${esc(d.id)}">취소</button><small>${esc(d.note)} · <b style="color:var(--acc)">−${won(d.amt)}원</b> · 원주문 ${esc(d.orig)}</small></div>`).join('') : '<p class="empty">대기 중인 차감이 없어요</p>'}</div>`;
@@ -234,7 +238,13 @@ function dedFill() {
   $('dn').textContent = 1; dedAmt();
 }
 const dedLine = () => { const o = dedOrders[$('do').value]; return o ? o.lines[$('di').value] : null; };
-function dedAmt() { const l = dedLine(); const n = +$('dn').textContent; $('damt').textContent = l ? `−${won(l.basis === 'kg' ? floor100(l.sup * n / l.qty) : l.price * n)}원` : '0원'; $('dsave').disabled = !l; }
+function dedAmt() {
+  const l = dedLine(); const n = +$('dn').textContent;
+  const kgWait = l && l.basis === 'kg' && l.wstate !== '확정';
+  const a = l ? (l.basis === 'kg' ? floor100(l.sup * n / l.qty) : l.price * n) : 0; const v = l && l.tax ? Math.round(a * 0.1) : 0;
+  $('damt').textContent = kgWait ? '중량 확정 후 차감할 수 있어요' : l ? `−${won(a + v)}원${v ? ' (부가세 포함)' : ''}` : '0원';
+  $('dsave').disabled = !l || kgWait;
+}
 
 // ── 명세서 발송은 뒤에서 (끝나면 알림 + 목록 새로고침) ──
 let proxyRid = null;
@@ -288,14 +298,17 @@ document.addEventListener('click', async e => {
     if (ds.wsave) {
       const [no, code] = ds.wsave.split('|'); const inp = document.querySelector(`[data-wkg="${CSS.escape(ds.wsave)}"]`); const kg = kg3(+inp.value);
       if (!(kg > 0)) { toast('실중량(kg)을 입력해 주세요'); inp.focus(); return; }
-      await api('adminSetWeight', { no, code, kg });
-      toast(`${kg}kg 확정 · 확정 명세서를 보내는 중`); load(); issueBg(no, '확정 명세서');
+      const r = await api('adminSetWeight', { no, code, kg });
+      if (r.pending) { toast(`${kg}kg 확정 · 확정 명세서를 보내는 중`); load(); issueBg(no, '확정 명세서'); }
+      else { toast(`${kg}kg 저장 · 남은 kg 품목 ${r.left}개를 입력하면 확정 명세서가 나가요`); load(); }
     }
     if (t.id === 'dedNew') dedSheet();
     if (ds.dd) { const l = dedLine(); if (!l) return; $('dn').textContent = Math.max(1, Math.min(l.qty, +$('dn').textContent + +ds.dd)); dedAmt(); }
     if (t.id === 'dsave') {
       const o = dedOrders[$('do').value], l = dedLine(); if (!l) return;
-      await api('addDeduction', { orig: o.no, code: l.code, qty: +$('dn').textContent, reason: $('dr').value });
+      t.disabled = true;
+      try { await api('addDeduction', { orig: o.no, code: l.code, qty: +$('dn').textContent, reason: $('dr').value, rid: t.dataset.rid || (t.dataset.rid = 'ded-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)) }); }
+      finally { t.disabled = false; }
       closeSheet(); toast('차감을 등록했어요. 다음 발주에 자동 적용돼요'); load();
     }
     if (ds.dedx) { if (!ds.sure) { ds.sure = 1; t.textContent = '취소 확정'; t.classList.add('danger'); return; } await api('cancelDeduction', { id: ds.dedx }); toast('차감을 취소했어요'); load(); }
