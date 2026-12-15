@@ -16,7 +16,7 @@ const busy = on => { $('busy').hidden = !on; };
 const orgTag = o => o ? `<span class="org ${o === '국내산' ? 'kr' : 'im'}">${esc(o)}</span>` : '';
 const splitNm = n => { const i = String(n).lastIndexOf(' / '); return i < 0 ? [n, ''] : [n.slice(0, i), n.slice(i + 3)]; };
 const kg3 = x => Math.round(x * 1000) / 1000;
-const floor100 = x => Math.floor(Math.round(x) / 100) * 100;
+const floor100 = x => Math.floor(Math.round(x * 1000) / 1000 / 100) * 100;   // 소수 오차만 정리하고 100원 미만 절사
 const estSup = (p, n) => p.basis === 'kg' ? floor100(p.price * kg3((p.std || 0) * n)) : p.price * n;
 const wLabel = l => l.basis !== 'kg' ? `${l.qty}박스` : l.wstate === '확정' ? `${l.qty}${esc(l.spec || '개')} · ${kg3(l.weight)}kg` : `${l.qty}${esc(l.spec || '개')} · 중량 대기`;
 const nmHTML = n => { const [a, o] = splitNm(n); return orgTag(o) + esc(a); };
@@ -407,7 +407,7 @@ function showLogin() { TOKEN = ''; store.del('p88_admin'); $('vApp').hidden = tr
 async function enter() { $('vLogin').hidden = true; $('vApp').hidden = false; $('tabs').hidden = false; if (!VIEW[location.hash.slice(1)]) location.hash = 'sum'; tab = location.hash.slice(1); await load(''); }
 $('lf').addEventListener('submit', async e => {
   e.preventDefault(); $('lmsg').textContent = '';
-  try { const r = await api('adminLogin', { pw: $('pw').value, keep: $('keep').checked }); TOKEN = r.token; store.set('p88_admin', TOKEN, $('keep').checked); $('pw').value = ''; enter(); }
+  try { const r = await api('adminLogin', { pw: $('pw').value, keep: $('keep').checked, td: store.get('p88_td') || '' }); TOKEN = r.token; store.set('p88_admin', TOKEN, $('keep').checked); if (r.td) store.set('p88_td', r.td, true); $('pw').value = ''; enter(); }
   catch (err) { $('lmsg').textContent = err.message; }
 });
 $('logout').addEventListener('click', e => { e.preventDefault(); showLogin(); });
