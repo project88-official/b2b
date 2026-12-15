@@ -1,3 +1,5 @@
+// frame: 다른 사이트 안에 발주 화면이 끼워져 열리는 것 차단 (몰래 버튼을 누르게 하는 공격 방지)
+if (window.top !== window.self) { try { window.top.location = window.location.href; } catch (_) { document.documentElement.innerHTML = ''; } }
 {
 // ───────── 설정 ─────────
 const CFG = window.P88 || {};
@@ -52,7 +54,7 @@ let ALL = [], byId = {}, SH = null, SUP = {};
 const kOf = p => ({ id: p.code, 카테고리: p.cat, 원산지: p.origin, 품명: p.name, 품종: p.variety, 사이즈: p.size, 규격: p.spec, 판매단위: p.unit || '박스',
   단가: p.price || '', 과세: p.tax, 보관: p.storage, 상태: p.status, kg: p.basis === 'kg', 기준중량: p.std || 0 });
 const kg3 = x => Math.round(x * 1000) / 1000;
-const floor100 = x => Math.floor(Math.round(x) / 100) * 100;
+const floor100 = x => Math.floor(Math.round(x * 1000) / 1000 / 100) * 100;   // 소수 오차만 정리하고 100원 미만 절사
 const estSup = (it, n) => it.kg ? floor100(+it['단가'] * kg3(it['기준중량'] * n)) : +it['단가'] * n;
 const fullName = it => `${it['품명']}${it['품종'] ? ' ' + it['품종'] : ''} ${it['사이즈']}`.trim();
 const orgTag = it => `<span class="org ${it['원산지'] === '국내산' ? 'kr' : 'im'}">${esc(it['원산지'])}</span>`;
