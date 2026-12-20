@@ -251,7 +251,7 @@ let proxyRid = null;
 const newRid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, '').slice(0, 40);
 async function issueBg(no, what) {
   for (let i = 0; i < 3; i++) {
-    try { const r = await api('adminIssue', { no }, true); if (r.done) { toast(/발송/.test(r.send) ? `${no} ${what} 메일을 보냈어요` : `${no} ${what} · ${r.send}`); load(); return; } }
+    try { const r = await api('adminIssue', { no }, true); if (r.done) { toast(/발송/.test(r.send) ? `${no} ${what}을 보냈어요 (${r.send})` : `${no} ${what} · ${r.send}`); load(); return; } }
     catch (e) { /* 잠시 후 다시 */ }
     await new Promise(z => setTimeout(z, 4000));
   }
