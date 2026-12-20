@@ -335,20 +335,22 @@ async function doCancel(no) {
 }
 /** 완료 화면을 먼저 보여주고, 거래명세서 PDF·메일은 뒤에서 마저 처리 (진행 상황을 완료 화면에 표시) */
 async function sendStatementBg(no, cancel) {
-  const el = $('dMail'); const wantMail = !ME || /이메일/.test(ME.channel || '이메일'); const doc = cancel ? '취소 안내' : '거래명세서';
+  const el = $('dMail'); const doc = cancel ? '취소 안내' : '거래명세서';
   const show = (st, txt) => { el.className = 'mailst ' + st; el.innerHTML = `<i></i><span>${txt}</span>`; };
-  show('ing', wantMail ? `${doc}를 메일로 보내고 있어요` : `${doc}를 준비하고 있어요`);
+  show('ing', `${doc}를 보내고 있어요`);
   for (let i = 0; i < 2; i++) {
     try {
       const r = await api('issueStatement', { no }, { quiet: true });
       const t = new Date(); const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      if (/카톡\+메일 발송/.test(r.send)) return show('ok', `${doc} 카카오톡·메일 발송 완료 · ${hhmm}`);
+      if (/카톡 발송/.test(r.send)) return show('ok', `${doc} 카카오톡 발송 완료 · ${hhmm}`);
       if (/메일 발송/.test(r.send)) return show('ok', `${doc} 메일 발송 완료 · ${hhmm}`);
       if (/미사용/.test(r.send)) return show('ok', cancel ? '취소가 반영됐어요' : '거래명세서가 준비됐어요 · 아래에서 바로 볼 수 있어요');
       if (!r.done) { await new Promise(z => setTimeout(z, 4000)); continue; }
-      return show('wait', cancel ? '취소 안내 메일이 몇 분 안에 도착해요' : '메일이 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
+      return show('wait', cancel ? '취소 안내가 몇 분 안에 도착해요' : '안내가 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
     } catch (e) { await new Promise(z => setTimeout(z, 3000)); }
   }
-  show('wait', cancel ? '취소 안내 메일이 몇 분 안에 도착해요' : '메일이 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
+  show('wait', cancel ? '취소 안내가 몇 분 안에 도착해요' : '안내가 몇 분 안에 도착해요 · 명세서는 지금 바로 볼 수 있어요');
 }
 $('ocard').addEventListener('click', e => { const id = e.target.id;
   if (id === 'ocMod') startEdit();
