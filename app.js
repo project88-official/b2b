@@ -84,14 +84,14 @@ function weekLabel() {
   return `${f(mon)} - ${f(sun)}`;
 }
 function renderPrice() {
-  const items = ALL.filter(o => o['상태'] === '판매중');
+  const items = ALL.filter(o => o['상태'] === '판매중' || o['상태'] === '일시품절');   // 일시품절도 회색으로 보여줘요
   const cats = groupCats(items);
   $('week').textContent = weekLabel();
   $('shipP').innerHTML = `<p>${SH.late ? '내일' : '오늘'} ${SUP.발주마감시간 ? SUP.발주마감시간.split(':')[0] : 21}시까지 발주하면</p>` + shipHTML() +
     `<small>매일 발주 가능 · 과일 월~토 도착 · 수산 월~금 발송${SH.note ? ' · ' + esc(SH.note) : ''}</small>`;
   $('nav').innerHTML = cats.map((c, i) => `<a href="#cat-${i}" class="${i ? '' : 'on'}">${esc(c.name)}<span>${c.n}</span></a>`).join('');
   $('list').innerHTML = cats.length ? cats.map((c, i) => `<section id="cat-${i}">${catH(c)}${c.groups.map(g => `<div class="grp">${grpHead(g)}
-    ${g.rows.map(r => `<div class="row"><div class="sz">${esc(r['사이즈'])}</div>${priceHTML(r)}<div class="spec">${esc(r['규격'])} / ${esc(r['판매단위'])}</div></div>`).join('')}</div>`).join('')}</section>`).join('')
+    ${g.rows.map(r => `<div class="row ${r['상태'] === '일시품절' ? 'sold' : ''}"><div class="sz">${esc(r['사이즈'])}${soldTag(r)}</div>${priceHTML(r)}<div class="spec">${esc(r['규격'])} / ${esc(r['판매단위'])}</div></div>`).join('')}</div>`).join('')}</section>`).join('')
     : '<p class="empty">이번 주 단가를 준비하고 있어요</p>';
   $('footInfo').innerHTML = `<b>${esc(SUP.상호)}</b><br>사업자등록번호 ${esc(SUP.사업자번호)} · 대표 ${esc(SUP.대표자)}<br>${esc(SUP.주소)}<br>전화 ${esc(SUP.전화번호)} · ${esc(SUP.이메일)}<br><a href="#privacy">개인정보 처리방침</a>`;
   $('privOwner').textContent = `성명 ${SUP.대표자 || ''} (대표) · 전화 ${SUP.전화번호 || ''} · ${SUP.이메일 || ''}`;
